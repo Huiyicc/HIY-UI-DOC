@@ -69,3 +69,11 @@ ShadowPlacement placement
 ```
 
 阴影位置
+
+### spread
+
+```cpp
+int spread
+```
+
+外阴影向外扩张的逻辑像素，负值收缩；内阴影不使用。

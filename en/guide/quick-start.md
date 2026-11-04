@@ -4,21 +4,19 @@ title: Quick Start
 
 # Quick Start
 
-For building, packaging, and consuming prebuilt C++ SDKs, C SDKs, and Runtimes, see [SDK Packaging and Integration](/en/guide/sdk).
+## Setup
 
-## Environment
-
-- CMake 3.20 or later
-- A compiler with C++20 support
-- Platform dependencies: desktop platforms require SDL3, which the build scripts compile from the repository submodules
-
-After cloning the repository for the first time, initialize the submodules; LVGL, SDL3, and other third-party libraries are Git submodules under `third_party`.
+- CMake 3.20 or higher
+- Compiler supporting C++20
+- Initialize submodules:
 
 ```bash
 git submodule update --init --recursive
 ```
 
-## Minimal application
+On Linux, also install SDL3 system dependencies. See [Build Overview](/en/build/#linux-system-dependencies).
+
+## Your First Window
 
 ```cpp
 #include <hiyui/hiyui.h>
@@ -42,43 +40,11 @@ class DemoApp final : public Application {
 int main() { return DemoApp{}.run(); }
 ```
 
-`run()` first calls `setup()` to build the UI and then enters the main loop; it returns after `quit()` is called or all windows are closed. `Window::root()` takes a widget tree; after mounting, the control lifecycle is managed by the window, and bound `Ref`s remain valid.
+`run()` calls `setup()` first to build the UI, then enters the main loop. Returns when `quit()` is called or all windows are closed.
 
-## Building the component gallery
+## Add to Your Project
 
-```bash
-cmake -S test -B build
-cmake --build build --target demo_component_gallery
-```
-
-Multi-config generators (Visual Studio, Xcode) also require `--config Debug` or `--config Release`. The executable location depends on the generator and build type.
-
-The component gallery shows all widget pages. The entry code is in `test/demo/component_gallery/main.cpp`; each widget page is stored separately in the `pages` subdirectory.
-
-Task reuse, layout rules, and compact compositions across devices are described in [Cross-Platform Tasks & Layout](/en/guide/cross-platform). The full device page and the standalone compact entry are described in [Device Task Example](/en/build/cpp-gallery#device-task-example).
-
-## Accessibility build
-
-`HIYUI_ENABLE_ACCESSIBILITY` controls whether the system accessibility backend is included.
-
-| Platform and backend | Default | System support |
-| --- | --- | --- |
-| Windows + SDL | `ON` | Windows UI Automation |
-| macOS + SDL | `ON` | macOS accessibility services and VoiceOver |
-| Linux + SDL | `ON` | AT-SPI2; screen readers such as Orca |
-| Other combinations | `OFF` | No system accessibility backend; setting `ON` fails the CMake configuration |
-
-The option defaults to on when the backend is SDL and the system is Windows, macOS or Linux; to set it explicitly, use:
-
-```bash
-cmake -S test -B build -DHIYUI_BACKEND=SDL -DHIYUI_ENABLE_ACCESSIBILITY=ON
-```
-
-This option is a library build option and applies to C API applications as well. Setting widget names and descriptions is described in [Widget Hints & Accessibility Text](/en/core/widget#tooltips-and-accessibility-text).
-
-## Application target
-
-When integrating through CMake, link against `hiyui-static`, which is a static library.
+Place the repo in your project and link `hiyui-static`:
 
 ```cmake
 add_subdirectory(third_party/hiyui)
@@ -87,4 +53,25 @@ add_executable(my_app main.cpp)
 target_link_libraries(my_app PRIVATE hiyui-static)
 ```
 
-The icon font ships with the library; after linking `hiyui-static`, widget icons render directly. How to plug in custom icons is described in `BUILD.md` at the repository root.
+Icon fonts are built in. For pre-built SDKs, see [SDK Packaging and Integration](/en/guide/sdk).
+
+## Run the C++ Gallery
+
+The gallery shows all widgets and is convenient for looking up APIs:
+
+```bash
+cmake -S test -B build
+cmake --build build --target demo_component_gallery
+```
+
+Multi-config generators like Visual Studio and Xcode also need `--config Debug`. Source code is in `test/demo/component_gallery/`, with one page per widget in `pages/`.
+
+## Next Steps
+
+| Want to | See |
+| --- | --- |
+| Learn `{}`, `()`, `.method()` syntax | [Widget Syntax](/en/core/syntax-design) |
+| Arrange widgets | [Layout Widgets](/en/widgets/layout) |
+| Change colors, corners, shadows | [Styling](/en/styling/overview) |
+| Adapt to different screen widths | [Responsive Layout](/en/core/responsive) |
+| Enable or disable features | [Build Options](/en/build/options) |

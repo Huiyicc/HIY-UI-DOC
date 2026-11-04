@@ -4,60 +4,71 @@ title: DrawCtx
 
 # DrawCtx
 
-`DrawCtx` wraps LVGL's low-level drawing interface for the `Painter::paint()` callback of custom-drawn widgets. The context is constructed and passed in by the library during the draw event; it is valid only within the callback and is not stored beyond it.
-
-## Basic primitives
-
-The interface covers rectangles, circles, lines, arcs, text, and images; the path interfaces (`DrawPath`, `fillPath`) are available when `LV_USE_VECTOR_GRAPHIC` is enabled. Colors use `0xRRGGBB`, opacity ranges from `0` to `255`, and coordinates and line widths are in physical pixels.
+The drawing pen received by `Painter::paint()`, used to draw rectangles, circles, lines, arcs, text, and images. Valid only inside `paint()`, cannot be saved.
 
 ```cpp
-void drawPreview(DrawCtx &ctx) {
-  ctx.fillRect({0, 0, 160, 100}, Color(0xFFFFFF));
-  ctx.drawLine({8, 80}, {152, 20}, Color(0x3367D6), 2);
+void paint(DrawCtx &ctx, const PaintCtx &pc) override {
+  ctx.fillRect({0, 0, pc.width, pc.height}, Color(0xFFFFFF));
+  ctx.drawLine({8, 80}, {152, 20}, Color(0x3367D6), pc.px(2));
   ctx.drawText("CPU", {8, 8});
 }
 ```
 
-## Line caps and floating-point coordinates
+Coordinates, line width, radius, and font size are all physical pixels, measured from component top-left. Convert logical pixels with `pc.px()`. Color is `Color(0xRRGGBB)`, opacity range `0`–`255`.
 
-| Method | Returns | Description |
-| --- | --- | --- |
-| `drawLine(Point, Point, Color, int width)` | `void` | Integer coordinates, no rounded caps at either end |
-| `drawLine(Point, Point, Color, int width, bool roundStart, bool roundEnd)` | `void` | Sets rounded start and end caps separately |
-| `drawLine(float x1, float y1, float x2, float y2, Color, int width, bool roundStart, bool roundEnd)` | `void` | Floating-point physical pixel endpoints, preserving sub-pixel precision |
+## Methods
 
-The following line uses half-pixel coordinates, a rounded start cap, and no rounded end cap.
+| Method | Description |
+| --- | --- |
+| `fillRect(rect, color)` | Fill rectangle |
+| `strokeRect(rect, color, width)` | Rectangle outline |
+| `fillRoundRect(rect, color, radius)` | Fill rounded rectangle |
+| `strokeRoundRect(rect, color, width, radius)` | Rounded rectangle outline |
+| `fillGradient(rect, from, to, vertical = true)` | Gradient rectangle |
+| `fillGradientRoundRect(rect, from, to, radius, vertical = true)` | Gradient rounded rectangle |
+| `fillCircle(center, radius, color)` | Fill circle |
+| `drawLine(p1, p2, color, width)` | Line, flat ends |
+| `drawLine(p1, p2, color, width, roundStart, roundEnd)` | Line, separately set rounded ends |
+| `drawLine(x1, y1, x2, y2, color, width, roundStart, roundEnd)` | Line, coordinates as `float`, can draw on half-pixels |
+| `drawArc(center, r, startAngle, endAngle, color, width)` | Arc, angles in degrees, `0` points right, clockwise |
+| `drawArcRounded(center, r, startAngle, endAngle, color, width)` | Rounded arc |
+| `fillPath(path, color)` | Fill `DrawPath` path; requires LVGL with `LV_USE_VECTOR_GRAPHIC` enabled |
+| `drawText(text, pos)` | Draw text at `pos`, using default font size and color |
+| `drawText(text, area, color, fontSize, centerH = true, centerV = true)` | Draw text in area |
+| `measureText(text, fontSize, maxWidth = 0)` | Measure text size; `maxWidth` of `0` means no wrapping |
+| `drawImage(src, area, recolor)` | Draw `lv_image_dsc_t` image and tint, centered in area |
+| `drawImage(buffer, area)` | Draw `ImageBuffer`, original size, centered in area |
+| `drawIcon(codepoint, area, color, size, style = {})` | Draw font icon |
+| `pushClip(rect)`、`popClip()` | Restrict subsequent drawing area, must pair |
+| `setOpacity(opa)` | Set opacity for subsequent drawing |
+
+## Paths
+
+`DrawPath` describes shape with `moveTo`、`lineTo`、`cubicTo`、`close`, then fill with `fillPath`:
 
 ```cpp
-ctx.drawLine(8.5f, 20.5f, 80.5f, 20.5f, Color(0x3367D6), 2, true, false);
+DrawPath path;
+path.moveTo(0, 0);
+path.lineTo(40, 0);
+path.lineTo(20, 30);
+path.close();
+ctx.fillPath(path, Color(0x3367D6));
 ```
 
-## Clipping and opacity
+`DrawPath` and `fillPath` are available only when LVGL has `LV_USE_VECTOR_GRAPHIC` enabled.
 
-`pushClip(rect)` and `popClip()` are used in pairs to restrict the area of subsequent drawing; `setOpacity(opa)` sets the overall opacity of subsequent drawing.
+## Clipping and Opacity
 
 ```cpp
-ctx.pushClip(contentRect);
+ctx.pushClip(chartArea);
 ctx.setOpacity(160);
 drawSeries(ctx);
 ctx.setOpacity(255);
 ctx.popClip();
 ```
 
-## Coordinates
+Full signatures at [DrawCtx API](/en/api-reference/draw/drawctx).
 
-The context received by `Painter::paint()` uses the widget's top-left corner as the origin, and local coordinates are converted to the draw layer automatically. `PaintCtx` provides the widget's physical size (`width`, `height`), the DPI factor (`dpiScale`), and the local content area (`content`); `pc.px(logical)` converts logical pixels to the current widget's physical pixels.
+## Related Pages
 
-## C interface
-
-Include `<hiyui/c/draw_ctx.h>`. The C drawing callback receives a borrowed `hiyui_draw_ctx_t *` whose lifetime is limited to the current callback.
-
-| C++ operation | C function |
-| --- | --- |
-| Integer-coordinate line | `hiyui_draw_ctx_draw_line()` |
-| Line with separate end caps | `hiyui_draw_ctx_draw_line_caps()` |
-| Floating-point-coordinate line | `hiyui_draw_ctx_draw_line_precise()` |
-
-Parameters and other primitives are described in [DrawCtx C Reference](/en/bindings/c/draw_ctx.h).
-
-The full method list is in [DrawCtx API](/en/api-reference/draw/drawctx).
+- [Custom Drawing](/en/widgets/custom-drawing)

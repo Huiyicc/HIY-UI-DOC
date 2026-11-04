@@ -4,18 +4,18 @@ title: Basic Widgets
 
 # Basic Widgets
 
-## Text and images
+In examples, `parent` is an already-mounted parent widget. Size units are logical pixels; constants like `HIYUI_AUTO`, `HIYUI_DEFAULT` see [Constants and Sentinel Values](/en/core/constants).
 
-| Widget | Purpose | Common fields |
+## Text and Image
+
+| Widget | Purpose | Common Fields |
 | --- | --- | --- |
 | `Label` | Text | `text`, `fontSize`, `textColor`, `width`, `ellipsis`, `selectable` |
 | `Icon` | Material Symbols icon | `codepoint`, `size`, `style`, `animated` |
-| `Image` | File or image descriptor | `src`, `width`, `height`, `fit`, `opacity` |
-| `Avatar` | Image, SVG, or text avatar | `src`, `text`, `size`, `circle` |
+| `Image` | Picture | `src`, `width`, `height`, `fit`, `opacity` |
+| `Avatar` | Avatar; displays picture or text | `src`, `text`, `size`, `circle` |
 
-> Without `textColor`, `Label` uses the theme text color and updates on theme switches; once the color is set explicitly, it no longer changes with theme switches. `selectable` applies only on the desktop SDL backend.
-
-Arranges an icon and a label in one row.
+Arrange icon and text on one line:
 
 ```cpp
 HBox row({.gap = 8});
@@ -25,15 +25,28 @@ Icon({.codepoint = HIYUI_ICON_INFO, .size = 20}).init(row);
 Label({.text = "Connection restored"}).init(row);
 ```
 
-The icon font ships with the library. File path sources are copied on assignment; the pixels of an image descriptor source must stay valid until the source is replaced or the widget is destroyed.
+### Label
 
-`Icon::color()` sets a fixed color or a theme role. `colorFrom(Widget &source)` follows the current text color of a mounted widget and responds to state and theme changes; repeated calls replace the source, and the last color is kept after the source is destroyed. `rendered()` reports whether the image is displayable and returns `false` while unmounted or when rendering is unavailable. The C interfaces are `hiyui_icon_color_from()` and `hiyui_icon_rendered()`.
+- Without `textColor`, uses theme text color; auto-updates on theme switch. Once set, color is fixed.
+- `ellipsis` requires fixed width, percent width, or `flex()`.
+- `selectable` works on SDL desktop only.
 
-The layout box of `Icon` is `size` square with the glyph centered.
+### Icon
 
-`animated` defaults to `true`. On `codepoint()` and `iconStyle()` switches the vector outlines of the two icons are aligned and interpolated, so the shape deforms continuously into the target; with `animated(false)`, theme animation disabled, or outlines unavailable (platforms without FreeType) the switch is instant. A switch issued mid-transition continues from the shape on screen. `iconSize()`, color, and opacity changes do not morph. The C interface is `hiyui_icon_set_animated()`.
+| Method | Returns | Description |
+| --- | --- | --- |
+| `codepoint(cp)` | `Icon &` | Switch icon |
+| `iconSize(size)` | `Icon &` | Icon size; widget is `size × size` square |
+| `iconStyle(style)` | `Icon &` | Fill, weight, style |
+| `animated(bool)` | `Icon &` | Animate icon transitions |
+| `color(0xRRGGBB)`, `color(ThemeRole)` | `Icon &` | Fixed color or theme color |
+| `colorFrom(widget)` | `Icon &` | Follow another widget's text color, including hover and pressed states; retains last color after target is destroyed |
+| `opacity(opa)` | `Icon &` | Opacity |
+| `rendered()` | `bool` | Icon visible; returns `false` when unmounted |
 
-Morphing between the play and pause icons.
+`animated` defaults `true`: calling `codepoint()` or `iconStyle()` smoothly morphs old icon shape to new. Direct switch when: `animated(false)`, theme disables animation, platform lacks FreeType. Size, color, opacity changes do not animate.
+
+Play and pause icon toggle:
 
 ```cpp
 Icon state({.codepoint = HIYUI_ICON_PLAY_ARROW, .size = 24});
@@ -45,9 +58,65 @@ state.onClick([&] {
 });
 ```
 
-## Commands and selection
+### Image
 
-| Widget | Common methods | Events |
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `src` | `const void *` | `nullptr` | File path or image descriptor |
+| `width`, `height` | `int` | `HIYUI_AUTO` | Auto uses original image size |
+| `fit` | `ImageFit` | `Default` | Scaling mode |
+| `opacity` | `uint8_t` | `255` | Opacity, `0`–`255` |
+| `recolor` | `uint32_t` | `HIYUI_NONE` | Tint color; `HIYUI_NONE` disables tinting |
+| `recolorOpa` | `uint8_t` | `255` | Tint strength, `0`–`255` |
+| `gif` | `bool` | `false` | Play as GIF animation |
+
+| `ImageFit` Value | Description |
+| --- | --- |
+| `Default` | Original size, top-left aligned |
+| `Center` | Original size, centered |
+| `Stretch` | Stretch to fill, aspect ratio ignored |
+| `Contain` | Preserve aspect, show fully |
+| `Cover` | Preserve aspect, fill, crop overflow |
+| `Tile` | Repeat |
+
+| Method | Returns | Description |
+| --- | --- | --- |
+| `src(path)` | `Image &` | Display file; path is copied |
+| `src(const void *)` | `Image &` | Display image descriptor; descriptor and pixels must remain valid until replacement or widget destruction |
+| `src(ImageBuffer)` | `Image &` | Display image from memory; pixels are copied, `ImageBuffer` can be released after call; invalid in GIF mode |
+| `fit(ImageFit)` | `Image &` | Change scaling mode |
+| `recolor(color, opa = 255)` | `Image &` | Change tinting |
+| `gifPause()`, `gifResume()`, `gifRestart()` | `Image &` | Control GIF playback |
+
+### Display Picture from Memory
+
+`ImageBuffer` decodes image bytes or SVG text to pixels, then passes to `Image::src()`:
+
+```cpp
+#include <hiyui/misc/image_buffer.h>
+
+ImageBuffer cover = ImageBuffer::decode(bytes.data(), bytes.size());
+ImageBuffer logo = ImageBuffer::svg(svgText, 64, 64);
+
+Image image;
+image.init(parent);
+if (cover.valid()) image.src(cover);
+```
+
+| Method | Returns | Description |
+| --- | --- | --- |
+| `decode(data, byteCount, maxPixels = 4 * 1024 * 1024)` | `ImageBuffer` | Decode PNG, JPEG, etc.; supported formats depend on decoders enabled at build time |
+| `svg(source, width = 0, height = 0, maxPixels = 4 * 1024 * 1024)` | `ImageBuffer` | Convert SVG to pixels; `0` width/height uses SVG's own size |
+| `valid()` | `bool` | Has image |
+| `width()`, `height()` | `uint32_t` | Pixel width/height; `0` if no image |
+
+- Call from UI thread. Input data can be released after call.
+- Decode failure or invalid SVG returns empty `ImageBuffer`; `valid()` is `false`.
+- Throws `std::length_error` if width × height exceeds `maxPixels`.
+
+## Button and Selection
+
+| Widget | Common Methods | Event |
 | --- | --- | --- |
 | `Button` | `text()`, `icon()` | `onClick()` |
 | `Checkbox` | `checked()`, `isChecked()` | `onChange()` |
@@ -55,9 +124,7 @@ state.onClick([&] {
 | `Switch` | `checked()`, `isChecked()` | `onChange()` |
 | `Slider` | `value()`, `range()` | `onChange()` |
 
-`Button::icon(uint32_t)` sets a font icon and clears the image source; `icon(const void *)` sets an image source and clears the font codepoint. Passing codepoint 0 or an empty image source removes the icon. The C interfaces are `hiyui_button_set_icon()` and `hiyui_button_set_icon_src()`.
-
-Binds the switch value-change event.
+Save setting when switch changes:
 
 ```cpp
 Switch notifications({.checked = true});
@@ -67,19 +134,31 @@ notifications.onChange([&] {
 });
 ```
 
+### Button
+
+| `ButtonVariant` Value | Appearance |
+| --- | --- |
+| `Primary` | Solid primary color (default) |
+| `Secondary` | Solid secondary color |
+| `Outline` | Transparent background, primary border |
+| `Ghost` | Transparent background, light on hover |
+| `Link` | Text only, underline by default |
+
+| Method | Returns | Description |
+| --- | --- | --- |
+| `icon(uint32_t)` | `Button &` | Set icon font; clears image icon; `0` removes icon |
+| `icon(const void *)` | `Button &` | Set image icon; clears icon font; `nullptr` removes icon |
+| `stateImage(state, src)` | `Button &` | Set background for a state |
+| `textOverflow(TextOverflow)` | `Button &` | `Wrap` wraps long text, `Ellipsis` ellipses, `Dots` shows ellipsis, `Clip` clips |
+
+`Radio` groups via `group` field; only one per group can be checked. `Checkbox`, `Switch`, `Slider` can bind state via `model()`; see [State and Data Binding](/en/core/state-binding).
+
 ## Input
 
-`Input` provides single-line and multi-line plain text editing. The desktop SDL backend supports additional selections, multi-cursor input, and block selection.
-
-### Minimal example
+`Input` edits single or multi-line plain text. Desktop SDL supports multi-cursor and rectangular selection.
 
 ```cpp
-Input input({
-    .placeholder = "Search",
-    .width = 280,
-    .multiline = false,
-    .multiCursor = true,
-});
+Input input({.placeholder = "Search", .width = 280});
 input.init(parent);
 ```
 
@@ -87,118 +166,109 @@ input.init(parent);
 
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |
-| `text` | `const char *` | `nullptr` | Initial UTF-8 text. |
-| `placeholder` | `const char *` | `nullptr` | Placeholder shown while the content is empty. |
-| `password` | `bool` | `false` | Shows a password mask and disables undo/redo. |
-| `maxLength` | `int` | `0` | Maximum character count; `0` means no limit. |
-| `width` | `int` | `200` | Width in logical pixels. |
-| `height` | `int` | [`HIYUI_AUTO`](/en/core/constants) | Height; the auto value is computed from font and style. |
-| `multiline` | `bool` | `false` | Whether line breaks are allowed. |
-| `horizontalScroll` | `bool` | `false` | In multi-line mode, enables horizontal scrolling and disables automatic wrapping. |
-| `bg` | `uint32_t` | [`HIYUI_DEFAULT`](/en/core/constants) | Background color. |
-| `textColor` | `uint32_t` | [`HIYUI_DEFAULT`](/en/core/constants) | Text color. |
-| `placeholderColor` | `uint32_t` | [`HIYUI_DEFAULT`](/en/core/constants) | Placeholder text color. |
-| `fontSize` | `int` | `0` | Font size; `0` uses the theme font. |
-| `radius` | `uint32_t` | [`HIYUI_DEFAULT`](/en/core/constants) | Corner radius. |
-| `borderless` | `bool` | `false` | Uses a transparent background and a borderless style. |
-| `maxUndoSteps` | `int` | `50` | Maximum undo steps; `0` disables undo/redo. |
-| `multiCursor` | `bool` | `false` | Whether additional selections and multi-cursor input are allowed; applies only on the desktop SDL backend. |
-| `readOnly` | `bool` | `false` | Disables editing while keeping selection, copy, and scrolling; programmatic calls can still update the content. |
+| `text` | `const char *` | `nullptr` | Initial text |
+| `placeholder` | `const char *` | `nullptr` | Hint text when empty |
+| `password` | `bool` | `false` | Password mode; undo unavailable |
+| `maxLength` | `int` | `0` | Max chars; `0` unlimited |
+| `width` | `int` | `200` | Width |
+| `height` | `int` | `HIYUI_AUTO` | Auto calculated from font |
+| `multiline` | `bool` | `false` | Multi-line |
+| `horizontalScroll` | `bool` | `false` | Horizontal scroll in multi-line; no auto-wrap |
+| `bg` | `uint32_t` | `HIYUI_DEFAULT` | Background color |
+| `textColor` | `uint32_t` | `HIYUI_DEFAULT` | Text color |
+| `placeholderColor` | `uint32_t` | `HIYUI_DEFAULT` | Hint text color |
+| `fontSize` | `int` | `0` | `0` uses theme font size |
+| `radius` | `uint32_t` | `HIYUI_DEFAULT` | Corner radius |
+| `borderless` | `bool` | `false` | No border, transparent background |
+| `maxUndoSteps` | `int` | `50` | Undo steps; `0` disables |
+| `multiCursor` | `bool` | `false` | Multi-cursor; desktop SDL only |
+| `readOnly` | `bool` | `false` | Read-only; still selectable and copyable; code can modify |
 
-### Runtime methods
+### Methods
 
 | Method | Returns | Description |
 | --- | --- | --- |
-| `text(const char *)`, `text(const std::string &)` | `Input &` | Replaces the current content. |
-| `text() const` | `std::string` | Returns the current content. |
-| `placeholder(const char *)` | `Input &` | Sets the placeholder and removes its translation binding. |
-| `placeholder(const LocalizedText &)` | `Input &` | Binds a placeholder that updates with the language, keeping the input content. |
-| `passwordMode(bool)` | `Input &` | Toggles password mode. |
-| `multiline(bool)` | `Input &` | Switches between single-line and multi-line mode. |
-| `horizontalScroll(bool)` | `Input &` | Sets the multi-line horizontal scrolling and automatic wrapping behavior. |
-| `clear()` | `Input &` | Clears the content. |
-| `undo()`, `redo()` | `bool` | Undoes or redoes one edit. |
-| `canUndo()`, `canRedo()` | `bool` | Reports whether the corresponding edit history exists. |
-| `multiCursor(bool)` | `Input &` | Enables or disables additional selections and multi-cursor input. |
-| `multiCursorModifier(InputMultiCursorModifier)` | `Input &` | Sets the mouse modifier used to add cursors. |
-| `readOnly(bool)`, `isReadOnly()` | `Input &`, `bool` | Switches or queries the read-only state; undo and redo return `false` while read-only. |
-| `selection()`, `selections()` | `InputSelection`, `std::vector<InputSelection>` | Returns the primary selection or all selections; positions are UTF-8 byte offsets. |
-| `addSelection(InputSelection)` | `Input &` | Adds a selection; replaces the primary selection when multi-cursor is off. |
-| `clearAdditionalSelections()` | `Input &` | Removes the additional selections and keeps the primary selection. |
-| `selectAll()`, `clearSelection()` | `Input &` | Selects all content or collapses the primary selection. |
-| `selectedText()` | `std::string` | Returns the primary selection text. |
-| `insertText(const std::string &)` | `Input &` | Replaces the selected content and inserts text. |
-| `cursorPos() const`, `cursorPos(int32_t)` | `int32_t`, `Input &` | Gets or sets the primary cursor UTF-8 byte offset. |
+| `text(str)` / `text()` | `Input &` / `std::string` | Set or read content |
+| `placeholder(text)` | `Input &` | Set hint text; updates on language change with `LocalizedText` |
+| `passwordMode(bool)` | `Input &` | Toggle password mode |
+| `multiline(bool)` | `Input &` | Toggle single/multi-line |
+| `horizontalScroll(bool)` | `Input &` | Multi-line horizontal scroll |
+| `readOnly(bool)` / `isReadOnly()` | `Input &` / `bool` | Set or query read-only |
+| `clear()` | `Input &` | Clear content |
+| `undo()`, `redo()` | `bool` | Undo, redo; returns `false` when read-only |
+| `canUndo()`, `canRedo()` | `bool` | Can undo, redo |
+| `selectAll()`, `clearSelection()` | `Input &` | Select all, clear selection |
+| `selectedText()` | `std::string` | Selected text |
+| `insertText(str)` | `Input &` | Insert at cursor, replace selection |
+| `cursorPos()` / `cursorPos(pos)` | `int32_t` / `Input &` | Read or set cursor position |
+| `selection()`, `selections()` | `InputSelection`, `std::vector<InputSelection>` | Primary selection, all selections |
+| `addSelection(sel)` | `Input &` | Add selection; replaces primary when multi-cursor off |
+| `clearAdditionalSelections()` | `Input &` | Keep primary selection only |
+| `multiCursor(bool)` | `Input &` | Toggle multi-cursor |
+| `multiCursorModifier(mod)` | `Input &` | Key modifier for adding cursors |
+| `model(state)`, `clearTextBinding()` | `Input &` | Bind, unbind text state; see [State and Data Binding](/en/core/state-binding) |
+| `onChange(f)` | `Input &` | Content changed |
 
-By default, multi-cursor uses `Alt`/`Option` plus a left click to add a cursor and `Shift+Alt`/`Shift+Option` plus a left drag to create a block selection. With `InputMultiCursorModifier::Primary` set, adding cursors uses `Ctrl` on Windows/Linux or `Cmd` on macOS instead. Non-desktop backends ignore multi-cursor configuration, and `selections()` returns the primary selection.
+Cursor and selection positions calculated in UTF-8 bytes.
+
+Multi-cursor operations:
+
+| Operation | Default Key | After `multiCursorModifier(InputMultiCursorModifier::Primary)` |
+| --- | --- | --- |
+| Add cursor | `Alt`/`Option` + click | `Ctrl`/`Cmd` + click |
+| Rectangular select | `Shift+Alt`/`Shift+Option` + drag | Unchanged |
+
+Non-desktop platforms ignore multi-cursor; `selections()` returns primary only.
 
 ### FloatLabelInput
 
-`FloatLabelInput` adds an outlined border and a floating label to `Input`. The label is shown inside the input area while the field is empty and unfocused; on focus or with content, it moves to the upper left and shrinks.
-
-#### Header
-
-`<hiyui/widget/float_label_input.h>`
-
-#### Minimal example
+Input with floating label. Empty and unfocused, label inside; focused or has content, label shrinks and moves to top-left.
 
 ```cpp
-FloatLabelInput account({
-    .label = "Account",
-    .input = {.width = 280},
-});
+#include <hiyui/widget/float_label_input.h>
+
+FloatLabelInput account({.label = "Account", .input = {.width = 280}});
 account.init(parent);
 ```
 
-#### Props
-
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |
-| `label` | `const char *` | `nullptr` | Floating label text; `input.placeholder` is used when empty at creation. |
-| `input` | `InputProps` | `{}` | Inner input props; the inner placeholder is replaced by the floating label. |
-| `animated` | `bool` | `true` | Whether label position and scale animation is enabled; switching is immediate when theme animation is off. |
-
-#### Runtime methods
+| `label` | `const char *` | `nullptr` | Label text; empty uses `input.placeholder` |
+| `input` | `InputProps` | `{}` | Inner input props; `input.borderless = true` hides border |
+| `animated` | `bool` | `true` | Label animation; direct switch when theme disables |
 
 | Method | Returns | Description |
 | --- | --- | --- |
-| `input()` | `Input &` | Returns the inner input, whose lifetime matches this widget. |
-| `text(const char *)`, `text(const std::string &)` | `FloatLabelInput &` | Replaces the current content. |
-| `text() const` | `std::string` | Returns the current content. |
-| `label(const char *)` | `FloatLabelInput &` | Changes the label and removes the translation binding; a null value hides the label. |
-| `label(const LocalizedText &)` | `FloatLabelInput &` | Binds a floating label that updates with the language, keeping the input content. |
-| `clear()` | `FloatLabelInput &` | Clears the content. |
-| `focus()`, `addToGroup()` | `FloatLabelInput &` | Focuses the inner input or joins its default input group. |
-| `enabled(bool)` | `FloatLabelInput &` | Sets whether the inner input and the outer widget are interactive. |
-| `on(EventCode, F)` | `FloatLabelInput &` | Binds an event; `ValueChanged` targets this widget, other events target the inner input. |
-| `onClick()`, `onChange()` | `FloatLabelInput &` | `onClick` binds inner input clicks; `onChange` binds text changes. |
+| `input()` | `Input &` | Inner input; call for selection, undo, etc. |
+| `text(str)` / `text()` | `FloatLabelInput &` / `std::string` | Set or read content |
+| `label(text)` | `FloatLabelInput &` | Change label; `nullptr` hides; updates on language change with `LocalizedText` |
+| `clear()` | `FloatLabelInput &` | Clear |
+| `focus()`, `addToGroup()` | `FloatLabelInput &` | Focus, add to keyboard focus group |
+| `enabled(bool)` | `FloatLabelInput &` | Enable or disable |
+| `onChange(f)` | `FloatLabelInput &` | Content changed |
+| `onClick(f)` | `FloatLabelInput &` | Input clicked |
+| `on(EventCode, f)` | `FloatLabelInput &` | Other events; `ValueChanged` targets this component, others target inner input |
 
-Other editing, selection, and undo methods of the inner input are available through `input()`.
+## Status Display
 
-With `input.borderless = true`, the borderless mode is kept; the default configuration uses an outlined border.
+`Progress`, `Spin`, `Spectrum`, `Toast` for progress, loading, color range, brief notification; full params see [API Reference](/en/api-reference/).
 
-## Status display
+## Localized Text
 
-`Progress`, `Spin`, `Spectrum`, and `Toast` cover progress, loading, color range, and transient notifications. The full Props and event signatures of these widgets are in the [API reference](/en/api-reference/).
-
-## Localized text
-
-Static text can still be set through Props. The following methods bind text descriptors returned by `tr()` or `trn()`; plain string overloads remove the corresponding binding.
+Below methods accept `tr()`, `trn()` result; auto-update on language change. Plain string disables binding.
 
 | Method | Returns | Description |
 | --- | --- | --- |
-| `Label::text(const LocalizedText &)` | `Label &` | Binds the label text |
-| `Button::text(const LocalizedText &)` | `Button &` | Binds the button text |
-| `Checkbox::text(const LocalizedText &)` | `Checkbox &` | Binds the checkbox text, keeping the checked state |
-| `Radio::text(const LocalizedText &)` | `Radio &` | Binds the radio text, keeping the checked state |
-| `Progress::text(const LocalizedText &)` | `Progress &` | Binds the progress text, keeping the progress value |
-
-The following button updates its text after a language switch.
+| `Label::text(LocalizedText)` | `Label &` | Label text |
+| `Button::text(LocalizedText)` | `Button &` | Button text |
+| `Checkbox::text(LocalizedText)` | `Checkbox &` | Checkbox text; preserves checked state |
+| `Radio::text(LocalizedText)` | `Radio &` | Radio text; preserves checked state |
+| `Progress::text(LocalizedText)` | `Progress &` | Progress text; preserves progress value |
 
 ```cpp
 Button save;
 save.init(parent);
-save.text(tr("app.save", "保存"));
+save.text(tr("app.save", "Save"));
 ```
 
-Named parameters, plurals, and language pack configuration are described in [Internationalization](/en/core/i18n).
+Params, plural, language pack see [Internationalization](/en/core/i18n).

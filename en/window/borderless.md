@@ -4,68 +4,149 @@ title: Borderless Window
 
 # Borderless Window
 
-Borderless mode removes the system title bar and frame, and creates a content area and a custom-drawn `TitleBar`.
+Remove the system title bar and border, replace with a custom-drawn title bar by Hiy-UI.
 
 ```cpp
 auto &window = createWindow({
-    .title = "Player",
-    .width = 900,
-    .height = 560,
-    .borderless = true,
-    .shadow = true,
+  .title = "Player",
+  .width = 900,
+  .height = 560,
+  .borderless = true,
 });
 ```
 
-`Window::root()` always mounts into the content area; application code does not handle the space occupied by the title bar.
+Content placed in `root()` always appears below the title bar; no need to reserve space manually. `width` and `height` are content area dimensions. Actual window height includes the title bar and menu bar on top. Dragging, edge resizing, maximization, and shadow are handled by the library. Query platform support with `hook::supportsBorderless()` (`<hiyui/platform/window_hook.h>`); check window creation success with `Window::isBorderless()`.
 
-## Title bar
+## Title Bar
 
-`WindowProps::titleBar` (`TitleBarProps`) controls the title bar height, text, icons, button layout, and window buttons. Title bar buttons connect to the window minimize, maximize, restore, and close actions. For the field list, see the component's `TitleBarProps` definition (`<hiyui/widget/title_bar.h>`).
+Set via `WindowProps::titleBar`.
 
-`layout` controls button placement and title alignment. Its default, `TitleBarLayout::PlatformDefault`, lets Window choose for the current platform. `Right` places the title on the left and Min/Max/Close on the right; `Left` places Close/Min/Max on the left and centers the icon and title as a group.
+| `TitleBarProps` Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `title` | `const char *` | `nullptr` | Title; empty uses window title |
+| `iconMode` | `TitleBarIcon` | `Self` | Icon source |
+| `iconSrc` | `const char *` | `nullptr` | Icon path, used in `Custom` mode |
+| `iconBytes` | `const uint8_t *` | `nullptr` | PNG image data, used in `Bytes` mode; must remain valid while title bar exists |
+| `iconByteSize` | `size_t` | `0` | Length of `iconBytes` |
+| `iconSize` | `int` | `16` | Icon size in logical pixels |
+| `height` | `int` | `32` | Title bar height in pixels |
+| `bg` | `uint32_t` | `HIYUI_DEFAULT` | Background color, default follows theme |
+| `textColor` | `uint32_t` | `HIYUI_DEFAULT` | Text color, default follows theme |
+| `fontSize` | `int` | `0` | Font size; `0` uses theme size |
+| `items` | `TitleBarItem` | `Default` | Which elements to display |
+| `layout` | `TitleBarLayout` | `PlatformDefault` | Button position |
+| `buttonStyle` | `TitleBarButtonStyle` | `PlatformDefault` | Button appearance |
+| `btnSize` | `int` | `24` | Window button size in pixels |
+| `transitionMs` | `int` | `150` | Button hover transition duration in milliseconds |
+| `bottomShadow` | `bool` | `false` | Soft shadow at bottom |
 
-`buttonStyle` controls the button appearance and defaults to `TitleBarButtonStyle::PlatformDefault`.
+| `TitleBarIcon` Value | Description |
+| --- | --- |
+| `None` | No icon |
+| `Self` | Program's own icon; not shown if platform unsupported |
+| `Custom` | Use `iconSrc` |
+| `Bytes` | Use `iconBytes` |
 
-| Value | Description |
-|---|---|
-| `PlatformDefault` | Traffic lights for a Left layout on Apple platforms; standard buttons otherwise |
-| `Standard` | Standard window buttons on every platform |
-| `MacOS` | Traffic light buttons on every platform |
+| `TitleBarItem` Value | Description |
+| --- | --- |
+| `Title` | Title |
+| `Min` | Minimize button |
+| `Max` | Maximize button |
+| `Close` | Close button |
+| `Default` | All |
 
-Request a macOS custom title bar on a host that supports borderless windows:
+`TitleBarItem` can combine with `|`, for example `TitleBarItem::Title | TitleBarItem::Close`.
+
+| `TitleBarLayout` Value | Description |
+| --- | --- |
+| `PlatformDefault` | Platform default |
+| `Right` | Title on left, minimize/maximize/close buttons on right |
+| `Left` | Close/minimize/maximize buttons on left, icon and title centered |
+
+| `TitleBarButtonStyle` Value | Description |
+| --- | --- |
+| `PlatformDefault` | macOS red-yellow-green buttons on `Left` layout on Apple platforms, standard buttons otherwise |
+| `Standard` | Standard buttons |
+| `MacOS` | macOS red-yellow-green buttons |
+
+Use macOS style on any platform:
 
 ```cpp
 auto &window = createWindow({
-    .title = "Preview",
-    .borderless = true,
-    .titleBar = {.layout = TitleBarLayout::Left,
-                 .buttonStyle = TitleBarButtonStyle::MacOS},
+  .title = "Preview",
+  .borderless = true,
+  .titleBar = {.layout = TitleBarLayout::Left, .buttonStyle = TitleBarButtonStyle::MacOS},
 });
 ```
 
-These settings affect the custom title bar. The current operating system draws the frame of a window with system borders. XML windows use `titleBarLayout` and `titleBarButtonStyle`; see [XML Windows](/en/xml/quick-start#xml-windows).
+In XML, use `titleBarLayout` and `titleBarButtonStyle` attributes; see [XML Window](/en/xml/quick-start#xml-window).
 
-## Application menu bar
+## Application Menu Bar
 
-Menu items are set through the runtime method `Window::menu(items)`, which takes a `std::vector<MenuBarItem>`; calling it again replaces all menu items, and an empty list clears the menu. `WindowProps::menuBar` (`MenuBarProps`) controls the menu bar height and colors. The menu takes effect only on borderless desktop windows and is silently ignored on other windows.
+Set menu with `Window::menu()`, style with `WindowProps::menuBar`. Desktop borderless windows only.
 
-- Windows/Linux: the menu bar renders below the title bar; clicking a top-level item opens a dropdown. Installing a menu for the first time increases the total window height by the menu bar height, and clearing the menu restores the height.
-- macOS: no menu bar is shown inside the window and the window height does not include the menu bar; `menu()` installs the menu into the system menu bar, after the system application menu and before the Window menu.
+```cpp
+window.menu({
+  {.text = "File", .children = {
+    {.text = "New", .action = [](MenuContext &) { newFile(); },
+     .accelerator = {.sdlKey = 'n', .primary = true}},
+    {.separator = true},
+    {.text = "Quit", .action = [](MenuContext &) { quitApp(); }},
+  }},
+});
+```
 
-macOS native menu behavior:
+Call `menu()` again to replace entirely, pass empty list to clear.
 
-- Menu items support text, separators, disabled state, multi-level submenus, `iconCodepoint` font icons, and `accelerator` shortcuts.
-- In `accelerator`, `primary` (or `meta`) maps to the Command key and `ctrl` maps to the Control key. For example, `{.sdlKey = 'n', .primary = true}` displays and triggers ⌘N.
-- The `shortcut` display string and `iconSrc` of dropdown items are ignored.
-- Calling `menu()` again replaces the custom menu entirely; the installed menu is removed when the window is destroyed, while the system application menu (About, Hide, ⌘Q quit) and the Window menu remain.
-- The application name and Dock icon are read from the application bundle Info.plist (`CFBundleName`/`CFBundleIconFile`); a bare executable outside a bundle uses the process name and the system default icon.
+| `MenuBarItem` Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `text` | `const char *` | `nullptr` | Text |
+| `iconCodepoint` | `uint32_t` | `0` | Icon codepoint; `0` means no icon |
+| `iconStyle` | `FontIconStyle` | `{}` | Icon style |
+| `disabled` | `bool` | `false` | Disabled |
+| `children` | `std::vector<ContextMenuItem>` | empty | Dropdown items |
+| `localizedText` | `std::optional<LocalizedText>` | empty | Translatable text, replaces `text` when set |
 
-## Desktop behavior
+| `ContextMenuItem` Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `text` | `const char *` | `nullptr` | Text |
+| `shortcut` | `const char *` | `nullptr` | Shortcut text on right; auto-generated from `accelerator` if empty |
+| `iconCodepoint` | `uint32_t` | `0` | Font icon codepoint; non-zero overrides `iconSrc` |
+| `iconSrc` | `const void *` | `nullptr` | Image, file path or `lv_image_dsc_t*` |
+| `iconStyle` | `FontIconStyle` | `{}` | Icon style |
+| `separator` | `bool` | `false` | Separator line; other fields ignored |
+| `disabled` | `bool` | `false` | Disabled |
+| `children` | `std::vector<ContextMenuItem>` | empty | Submenu |
+| `action` | `std::function<void(MenuContext &)>` | empty | Click callback |
+| `accelerator` | `HotkeySpec` | `{}` | Hotkey; `sdlKey` of `0` means no hotkey |
+| `localizedText` | `std::optional<LocalizedText>` | empty | Translatable text, replaces `text` when set |
 
-Dragging, edge resizing, maximizing, and DPI changes of borderless windows are handled by the native window hook and SDL hit test; on Windows this also includes DWM shadow and window style management.
+| `MenuBarProps` Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `height` | `int` | `36` | Height in logical pixels |
+| `bg` | `uint32_t` | `HIYUI_DEFAULT` | Background color |
+| `textColor` | `uint32_t` | `HIYUI_DEFAULT` | Text color |
+| `hoverColor` | `uint32_t` | `HIYUI_DEFAULT` | Hover color |
+| `activeColor` | `uint32_t` | `HIYUI_DEFAULT` | Color when dropdown opens |
+| `fontSize` | `int` | `0` | Font size; `0` uses theme size |
+| `itemPaddingX` | `int` | `12` | Menu item left/right padding |
+| `popupMode` | `PopupMode` | `Inline` | Dropdown popup style |
 
-`hook::supportsBorderless()` (`<hiyui/platform/window_hook.h>`) queries whether the current platform supports native borderless windows; check the creation result with `Window::isBorderless()`.
+### Platform Behavior
 
-## Sizing
+| Platform | Behavior |
+| --- | --- |
+| Windows, Linux | Menu bar below title bar; first menu set increases window height, clearing restores it |
+| macOS | Menu in system top menu bar, not in window; window height unchanged |
 
-`width` and `height` describe the content area size. In borderless mode, the title bar and application menu bar heights are added on top of `height`, so the actual window height is greater than `height`.
+macOS system menu:
+
+- Supports text, separators, disabled state, multi-level submenus, font icons, hotkeys; does not show `shortcut` text or `iconSrc` images.
+- In `accelerator`, `primary` or `meta` maps to Command, `ctrl` maps to Control. `{.sdlKey = 'n', .primary = true}` displays as ⌘N.
+- Custom menu inserted after system app menu and before Window menu. Removed when window destroyed; system menus remain.
+- App name and Dock icon read from Info.plist `CFBundleName`, `CFBundleIconFile`. Outside `.app` bundle uses process name and system default icon.
+
+## Related Pages
+
+- [Window Creation and Configuration](/en/window/window-api)
+- [Constants and Sentinel Values](/en/core/constants)

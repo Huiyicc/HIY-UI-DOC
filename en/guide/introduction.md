@@ -4,37 +4,67 @@ title: Overview
 
 # Overview
 
-Hiy-UI provides a C++20 interface on top of the LVGL object model. Control objects are still managed and rendered by LVGL; the library handles property aggregation, widget composition, event bridging, theme refresh, and platform differences.
+Hiy-UI is a C++20 UI library based on LVGL 9. Write UI in C++, run the same code on desktop, Android, browser, and Linux small-screen devices.
 
-## Supported backends
+```cpp
+VBox{.padding = 16, .gap = 8}(
+  Label({.text = "Hiy-UI"}),
+  Button({.text = "OK"}).onClick([] { save(); })
+);
+```
 
-| Backend | Target platforms |
+## Three Ways to Write
+
+| Style | Purpose | Example |
+| --- | --- | --- |
+| `{}` | Set initial properties | `Button({.text = "OK"})` |
+| `()` | Add child widgets | `VBox{}(title, content)` |
+| `.method()` | Bind events, runtime changes | `.onClick(save)` |
+
+See [Widget Syntax](/en/core/syntax-design) for details.
+
+## Supported Platforms
+
+| Backend | Platforms |
 | --- | --- |
-| `SDL` | Windowed applications on Windows, Linux, macOS, and Android |
-| `FBDEV` | Linux framebuffer devices |
-| `EMSCRIPTEN` | Browser applications |
-| `CUSTOM` | Targets where the integrator provides the platform implementation |
+| `SDL` | Windows, Linux, macOS, Android |
+| `FBDEV` | Linux framebuffer device |
+| `EMSCRIPTEN` | Browser |
+| `CUSTOM` | Custom platform interface |
 
-The `EMBEDDED` backend for MCU/RTOS targets is not available yet. Dependencies and configuration of each backend are described in [Build Options](/en/build/options).
+MCU/RTOS backend `EMBEDDED` not yet available. See [Build Options](/en/build/options) for how to choose.
 
-## Main directories
+## Core Objects
 
-| Path | Content |
+| Object | Purpose |
 | --- | --- |
-| `include/hiyui` | Public C++ headers |
+| `Application` | Program entry point, manages main loop and windows |
+| `Window` | Window that hosts root widget |
+| `Widget` | Base class for all widgets |
+| `Props` | Initial properties set with `{}`, all fields have defaults |
+| `Container` | Widget that can have child widgets |
+| `Ref<T>` | Reference to a mounted widget, auto-nulls when widget is destroyed |
+
+Mounted widgets are managed by parent. Destroying the C++ object does not remove the widget from the UI. Use `Ref<T>` to access widgets in callbacks. See [Container and Ref](/en/core/container-ref).
+
+## Ways to Build UI
+
+| Method | Best For | Page |
+| --- | --- | --- |
+| C++ | All scenarios | [Widgets](/en/widgets/layout) |
+| XML | UI/code separation, hot reload | [XML Layout](/en/xml/quick-start) |
+| HTML | Web-style content | [HTML Layout](/en/core/html-layout) |
+| C / Go / Easy Language | Bindings to other languages | [Language Bindings](/en/languages/) |
+
+## Directory Structure
+
+| Path | Contents |
+| --- | --- |
+| `include/hiyui` | C++ headers |
 | `src` | Library implementation |
-| `binding/c` | C interface |
-| `test/demo/component_gallery` | Component gallery |
-| `docs` | Hand-written documentation site |
-| `docs/api-reference` | Doxygen-generated content |
+| `binding` | C, Go, Easy Language bindings |
+| `test/demo/component_gallery` | C++ gallery showing all widgets |
 
-## Core objects
+## Next Steps
 
-- `Application`: application entry point; manages the run loop and window lifecycle.
-- `Window`: a window; provides the root container mount point.
-- `Widget`: widget base class; wraps an LVGL control object `lv_obj_t`.
-- `Props`: creation property struct of a widget. Pure POD; all fields have defaults and support aggregate initialization.
-- `Container`: container base class; declares parent-child relations through `operator()`.
-- `Ref<T>`: a reference to a mounted widget; does not own the widget.
-
-Next: [Quick Start](/en/guide/quick-start).
+[Quick Start](/en/guide/quick-start): Build and run your first window.

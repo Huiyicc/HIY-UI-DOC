@@ -4,42 +4,69 @@ title: Application
 
 # Application
 
-`Application` 初始化平台后端和 LVGL，管理窗口，并运行事件循环（持续分发输入和重绘界面的主循环）。使用方式：派生一个子类，在 `setup()` 中创建窗口和组件，然后在 `main()` 中调用 `run()`。
+程序入口。派生一个子类，在 `setup()` 里创建窗口和界面，然后在 `main()` 里调用 `run()`。
 
 ```cpp
-class App final : public hiyui::Application {
+class App final : public Application {
   void setup() override {
-    auto &window = createWindow({
-        .title = "Settings",
-        .width = 800,
-        .height = 600,
-    });
-
-    hiyui::Label status({.text = "Ready"});
-    status.init(window.screenActive());
-    window.root(std::move(status));
+    auto &window = createWindow({.title = "Settings", .width = 800, .height = 600});
+    window.root(VBox({.padding = 16})(Label({.text = "Ready"})));
   }
 };
 
 int main() { return App{}.run(); }
 ```
 
-## 生命周期
+## 头文件
 
-`run()` 先调用 `setup()`，再进入事件循环。`setup()` 在主循环开始前执行一次。
+`#include <hiyui/hiyui.h>`
 
-`quit()` 请求退出主循环。调用 `quit()` 或全部窗口关闭后，`run()` 返回；正常退出返回 `0`，FBDEV 后端启动或事件处理异常时返回 `1`。
+## 方法
 
-一个进程只创建一个 `Application`。
+| 方法 | 返回 | 说明 |
+| --- | --- | --- |
+| `run()` | `int` | 调用 `setup()` 后进入主循环；调用 `quit()` 或所有窗口关闭后返回。正常退出返回 `0`，FBDEV 启动失败或事件处理异常返回 `1` |
+| `quit()` | `void` | 请求退出主循环 |
+| `current()` | `Application *` | 当前应用实例 |
+| `setup()` | `void` | 由子类实现，在主循环开始前调用一次 |
+| `createWindow(title, size)` | `Window &` | 创建窗口；窗口由 `Application` 持有和销毁 |
+| `createWindow(WindowProps)` | `Window &` | 同上，传入完整窗口属性 |
+| `navigate(target, transition)` | `void` | 切换到目标窗口并记录历史；默认 `Transition::SlideLeft` |
+| `goBack(transition)` | `void` | 返回上一个窗口；默认 `Transition::SlideRight` |
+| `resolveContentScale(const ScreenInfo &)` | `float` | 由子类按需重写，返回内容缩放倍率；默认 `1.0` |
 
-## 窗口
+一个进程只创建一个 `Application`。`WindowProps` 字段见 [创建与配置](/window/window-api)。
 
-`createWindow()` 创建窗口并返回 `Window&`，窗口由 `Application` 持有和销毁。可以使用标题与尺寸重载，也可以传入 `WindowProps`。
+## Transition
 
-`navigate(target)` 打开目标窗口并记录导航历史，`goBack()` 返回上一窗口。过渡动画类型由 `Transition` 指定。
+| 值 | 说明 |
+| --- | --- |
+| `None` | 直接切换 |
+| `SlideLeft` | 从右向左滑入 |
+| `SlideRight` | 从左向右滑入 |
+| `SlideUp` | 从下向上滑入 |
+| `SlideDown` | 从上向下滑入 |
+| `Fade` | 淡入淡出 |
 
 ## 屏幕缩放
 
-派生类可重写 `resolveContentScale(const ScreenInfo&)`，返回屏幕适配因子。返回值限制在 `[1.0, 2.0]`，在字体加载前和每次 DPI 或跨屏变化时参与尺寸计算；典型实现按窗口应占屏幕宽度的比例折算。
+重写 `resolveContentScale()` 可以按屏幕大小放大界面。返回值限制在 `1.0`–`2.0`，在加载字体前以及 DPI 变化或窗口移到其他屏幕时调用。
 
-完整签名见 [Application API](/api-reference/core/application)。
+```cpp
+float resolveContentScale(const ScreenInfo &screen) override {
+  return screen.workW >= 2560 ? 1.25f : 1.0f;
+}
+```
+
+| `ScreenInfo` 字段 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| `displayIndex` | `int` | `0` | 显示器序号 |
+| `physW`、`physH` | `int` | `0` | 屏幕分辨率，物理像素 |
+| `workW`、`workH` | `int` | `0` | 去掉任务栏后的工作区尺寸，物理像素 |
+| `dpr` | `float` | `1.0f` | 系统 DPI 缩放倍率 |
+
+## 相关页面
+
+- [快速开始](/guide/quick-start)
+- [创建与配置](/window/window-api)
+- [多窗口](/window/multi-window)

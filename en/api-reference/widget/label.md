@@ -106,7 +106,7 @@ Binds state text; State changes update the display
 Replaces the static text and translation binding of this property; the current text is kept after unbinding. Calls before mounting are saved and connected at mount completion with the current value applied.
 
 
-Optional out parameter receiving the unbind handle; when passed before mounting it targets the connection after mount completes
+Optional out parameter receiving the unbind handle; when passed before mounting it targets the connection after mount completes BindingError for an invalid state handle
 
 ### bindText
 
@@ -116,7 +116,10 @@ Label & bindText(State< T > state, F &&converter, BindingHandle *handle=nullptr)
 
 Binds a state with a converter
 
-The converter receives the state value and returns std::string or LocalizedText; a LocalizedText output retranslates on language change without triggering business subscriptions. The converter must not write any State.
+The converter receives the state value and returns std::string or LocalizedText; a LocalizedText output retranslates on language change without triggering business subscriptions. The converter must not write any State; exceptions thrown by the converter at mount-time application propagate unchanged.
+
+
+BindingError for an invalid state handle
 
 ### clearTextBinding
 

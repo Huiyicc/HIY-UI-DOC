@@ -36,6 +36,10 @@ System accessibility backend; does not indicate a connected screen reader.
 
 Diagnostics are included in this build configuration.
 
+### HIYUI_C_CAP_HTML_LAYOUT
+
+HTML 布局功能。
+
 ## Functions
 
 ### hiyui_c_abi_version
@@ -46,7 +50,7 @@ uint32_t hiyui_c_abi_version(void)
 
 Queries the runtime ABI version, independently of the product version.
 
-0 indicates an experimental ABI; two zero values do not imply interchangeable runtimes.
+Remains 1 until the first official release.
 
 ### hiyui_c_interface_fingerprint
 

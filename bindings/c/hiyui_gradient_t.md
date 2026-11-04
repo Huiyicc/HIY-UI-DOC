@@ -37,3 +37,35 @@ uint8_t main_stop
 ```c
 uint8_t grad_stop
 ```
+
+### angle
+
+```c
+float angle
+```
+
+LINEAR 角度，0 指向上方，顺时针增加。
+
+### center_x
+
+```c
+hiyui_box_length_t center_x
+```
+
+### center_y
+
+```c
+hiyui_box_length_t center_y
+```
+
+### radius_x
+
+```c
+hiyui_box_length_t radius_x
+```
+
+### radius_y
+
+```c
+hiyui_box_length_t radius_y
+```

@@ -100,7 +100,7 @@ Slider & model(State< int32_t > state, BindingHandle *handle=nullptr) &
 
 Two-way value binding installing the model range
 
-Requires a bounded state; the range and current value are installed once at mount completion without intermediate public events. User drags, key steps and program value writes are normalized by the model and synced to all connections; an effective range change unbinds.
+Requires a bounded state; the range and current value are installed once at mount completion without intermediate public events. User drags, key steps and program value writes are normalized by the model and synced to all connections; an effective range change unbinds. Program writes during state dispatch emit no public event; a rejected write drops the value and leaves the binding unchanged.
 
 
 BindingError for an invalid state handle or a missing range constraint

@@ -33,6 +33,8 @@ State(T initial)
 
 Creates an independent state; the initial value is normalized by the fixed rules and dispatches no change.
 
+StateError for std::string states only, when the initial value is not valid UTF-8 or contains an embedded NUL
+
 ### get
 
 ```cpp

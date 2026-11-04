@@ -193,6 +193,14 @@ HIYUI_API hiyui_win_t *HIYUI_CALL hiyui_app_open_window(const hiyui_win_props_t 
 
 **返回值：** 新窗口句柄；无活动应用时返回 NULL。 非 per-pixel-alpha 平台 Scale/ElasticScale/Flip3D 降级为 None。
 
+### hiyui_app_window_system_info
+
+```c
+HIYUI_API void HIYUI_CALL hiyui_app_window_system_info(hiyui_window_system_info_t *out)
+```
+
+在应用 UI 线程读取平台快照；NULL 无操作。
+
 ### hiyui_app_navigate
 
 ```c

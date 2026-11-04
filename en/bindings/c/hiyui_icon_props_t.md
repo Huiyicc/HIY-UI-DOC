@@ -25,3 +25,11 @@ uint32_t size
 ```c
 hiyui_font_icon_style_t style
 ```
+
+### animated
+
+```c
+hiyui_bool_t animated
+```
+
+Whether codepoint and style-axis switches morph; 0 = enabled by default

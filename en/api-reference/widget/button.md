@@ -104,3 +104,11 @@ Button & stateImage(StyleState state, const void *src) &
 Replaces a state base image at runtime. Path sources are copied; descriptors are borrowed until replaced or destroyed
 
 Only Normal, Hovered, Pressed and Disabled take effect; other states do nothing Image source. nullptr = clear the base image for that state This component
+
+### textOverflow
+
+```cpp
+Button & textOverflow(TextOverflow value) &
+```
+
+设置按钮自有文本的换行与裁剪方式，重建图标或文本后继续生效。

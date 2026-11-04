@@ -51,3 +51,11 @@ uint8_t gradStop
 ```
 
 终止色位置 [0,255]
+
+### angle
+
+```cpp
+float angle
+```
+
+Linear 的角度，0 指向上方，顺时针增加。

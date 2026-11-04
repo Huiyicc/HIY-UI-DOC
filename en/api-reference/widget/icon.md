@@ -62,7 +62,15 @@ Sets the icon pixel size
 Icon & iconStyle(const FontIconStyle &s) &
 ```
 
-Sets the Variable Font axis parameters
+Sets the Variable Font axis parameters; takes part in the morph transition
+
+### animated
+
+```cpp
+Icon & animated(bool enabled) &
+```
+
+Sets whether codepoint and style-axis switches use the morph transition; disabling mid-flight jumps to the target bitmap
 
 ### color
 

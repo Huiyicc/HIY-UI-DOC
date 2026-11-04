@@ -4,45 +4,61 @@ title: Constants
 
 # Constants
 
-## Sentinel values
+## Sentinel Values
 
-Sentinel values (fixed constants meaning "not set" or a special condition) apply only to fields, parameters, or return values declared to support them.
+Sentinel values are special constants representing "auto" or "not set"; use only in fields and parameters documented to support them.
 
-| Constant | Purpose |
-| --- | --- |
-| `HIYUI_AUTO` | Automatic value computed by layout; as a maximum size it removes the local cap, value `-1` |
-| `HIYUI_DEFAULT` | Color fields follow the current theme, value `0xFFFFFFFE` |
-| `HIYUI_NONE` | Color field not set |
-| `HIYUI_TRANSPARENT` | Color field forced transparent, overrides the theme setting |
-| `HIYUI_NONE_INT` | Integer field not set |
-| `HIYUI_DEFAULT_INT` | Integer field restored to the component default, value `-3`; used by `fontSize()`, `radius()`, `padding()`, `margin()`, `opacity()`, `borderWidth()`, and per-side padding and margin methods |
-| `HIYUI_NO_SELECTION` | No selected item; only for index interfaces declared to support this value |
-| `HIYUI_VIDEO_TIME_UNKNOWN` | Value `-1`, unknown video duration in milliseconds; provided by the C++ video component when FFmpeg is enabled |
+```cpp
+Button({.text = "Save", .width = HIYUI_AUTO, .bg = HIYUI_DEFAULT});
+```
 
-`Video::durationMs()` returns `HIYUI_VIDEO_TIME_UNKNOWN` when the duration is unknown or not loaded. Do not use it as a known duration to compute the playback percentage.
+| Constant | Value | Used For | Meaning |
+| --- | --- | --- | --- |
+| `HIYUI_AUTO` | `-1` | Size | Calculate by content; as max size removes limit |
+| `HIYUI_DEFAULT` | `0xFFFFFFFE` | Color | Use theme color, updates with theme |
+| `HIYUI_NONE` | `0xFFFFFFFF` | Color | Not set |
+| `HIYUI_TRANSPARENT` | `0xFFFFFFFD` | Color | Transparent, ignore theme |
+| `HIYUI_NONE_INT` | `-2` | Integer | Not set |
+| `HIYUI_DEFAULT_INT` | `-3` | Integer | Restore component default |
+| `HIYUI_RADIUS_CIRCLE` | `-4` | Corner radius | Half of short side |
+| `HIYUI_NO_SELECTION` | `-1` | Index | No item selected |
+| `HIYUI_VIDEO_TIME_UNKNOWN` | `-1` | Video time (ms) | Duration unknown |
 
-## Layout enums
+- `HIYUI_DEFAULT_INT` works with `fontSize()`, `radius()`, `padding()`, `margin()`, `opacity()`, `borderWidth()` and single-side padding/margin methods.
+- `Video::durationMs()` returns `HIYUI_VIDEO_TIME_UNKNOWN` when duration unknown or not loaded; don't use it to calculate playback progress. This constant is only provided when FFmpeg is enabled.
 
-- `Align`. Alignment of Flex containers on the main or cross axis.
-- `Anchor`. Nine-grid anchor of a widget relative to its parent object.
-- `Direction`. Horizontal or vertical arrangement direction.
-- `TextAlign`. Horizontal text alignment in Checkbox, Radio, and Dropdown.
-- `IndicatorSide`. Which side of the text the Checkbox and Radio indicator appears on.
+## Layout Enums
+
+| Enum | Purpose | Values |
+| --- | --- | --- |
+| `Align` | Main or cross axis alignment | `Start`, `Center`, `End`, `SpaceBetween`, `SpaceAround`, `SpaceEvenly` |
+| `Anchor` | Nine-grid position relative to parent | `TopLeft`, `TopCenter`, `TopRight`, `LeftCenter`, `Center`, `RightCenter`, `BottomLeft`, `BottomCenter`, `BottomRight` |
+| `Direction` | Arrangement direction | `Row`, `Column` |
+| `FlexFlow` | Flex direction with wrapping | `Row`, `Column`, `RowWrap`, `ColumnWrap`, `RowReverse`, `ColumnReverse` |
+| `TextAlign` | Text alignment in Checkbox, Radio, Dropdown | `Left`, `Center`, `Right` |
+| `IndicatorSide` | Checkbox, Radio indicator position | `Left`, `Right` |
 
 ## ScrollMode
 
-Axes a container allows scrolling on.
-
-| Value | Behavior |
+| Value | Description |
 | --- | --- |
-| `Off` | Disables scrolling |
-| `Auto` | Enabled on content overflow, direction follows content |
+| `Off` | Cannot scroll |
+| `Auto` | Scroll on overflow, direction follows content |
 | `Horizontal` | Horizontal scrolling only |
 | `Vertical` | Vertical scrolling only |
-| `Both` | Both horizontal and vertical scrolling |
+| `Both` | Both directions |
 
 ## Transition
 
-Transition animation types for window navigation: `None`, `SlideLeft`, `SlideRight`, `SlideUp`, `SlideDown`, and `Fade`.
+Window page transition animations:
 
-For full enums and conversion functions see [API Reference](/en/api-reference/).
+| Value | Description |
+| --- | --- |
+| `None` | No animation |
+| `SlideLeft` | Slide in from right to left |
+| `SlideRight` | Slide in from left to right |
+| `SlideUp` | Slide in from bottom to top |
+| `SlideDown` | Slide in from top to bottom |
+| `Fade` | Fade in/out |
+
+See [API Reference](/en/api-reference/) for full enums.

@@ -4,183 +4,173 @@ title: Navigation Widgets
 
 # Navigation Widgets
 
-The examples below are in the `hiyui` namespace, and `parent` is a mounted `Widget &`. Sizes and font sizes use theme logical pixels; colors are `0xRRGGBB`, where `HIYUI_DEFAULT` follows the theme. Sentinel values are described in [Constants and Sentinel Values](/en/core/constants).
+| Widget | Purpose |
+| --- | --- |
+| [Menu](#menu) | Side menu, supports nesting and collapse |
+| [MenuBar](#menubar) | Desktop top menu bar |
+| [Tabs](#tabs) | Tab bar with content panels |
+| [TabsEx](#tabsex) | Session tab bar, closable, renamable, draggable |
+| [Pagination](#pagination) | Page numbers |
+| [Segmented](#segmented) | Segmented single selection |
 
-Methods with a `Notify` parameter default to `Notify::No`; with `Notify::Yes`, `onChange()` fires only when the selected value actually changes, including changes caused by user clicks. Event subscriptions accept an `EventHandle *` to obtain an unbind handle; repeated subscriptions append callbacks, and all are removed when the widget is destroyed.
+Examples below use `parent` as a mounted parent widget. Sizes are logical pixels, colors are `0xRRGGBB`, `HIYUI_DEFAULT` follows theme. See [Constants and Sentinel Values](/en/core/constants).
+
+## Common Rules
+
+- Methods with `Notify` parameter default `Notify::No`; do not trigger `onChange()`. Pass `Notify::Yes` to trigger only when value actually changes.
+- User clicks always trigger `onChange()`.
+- Event methods can be called multiple times; callbacks append. Pass `EventHandle *` to get unbind handle. Auto-unbound when component is deleted.
+- `itemText(index, const char *)` updates text and removes translation binding; `itemText(index, LocalizedText)` binds translation and keeps selection on language switch.
+- Replacing entire list (`items()`) clears translation bindings on old entries.
 
 ## Menu
 
-The side menu supports nesting, grouping, accordion expansion, and three display modes.
-
-### Header
-
-`#include <hiyui/widget/menu.h>`
-
-### Minimal example
-
-Creates two leaf items and one menu item with children.
+Side menu supporting nesting, grouping, and three width modes.
 
 ```cpp
+#include <hiyui/widget/menu.h>
+
 Menu menu({.width = 200, .height = 360});
 menu.init(parent);
-menu.items({{.text = "概览"}, {.text = "任务"},
-            {.text = "设置", .children = {{.text = "常规"}, {.text = "网络"}}}});
+menu.items({{.text = "Overview"}, {.text = "Tasks"},
+            {.text = "Settings", .children = {{.text = "General"}, {.text = "Network"}}}});
 ```
 
 ### Props
 
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |
-| `width` | `int` | `180` | Width in wide mode |
-| `height` | `int` | `HIYUI_AUTO` | Height adapts to content |
-| `itemHeight` | `int` | `40` | Menu row height |
-| `selectedIndex` | `int` | `0` | Initial leaf index |
+| `width` | `int` | `180` | Width in Wide mode |
+| `height` | `int` | `HIYUI_AUTO` | Height; auto adapts to content |
+| `itemHeight` | `int` | `40` | Row height |
+| `selectedIndex` | `int` | `0` | Initial selected leaf index |
 | `indentPerLevel` | `int` | `16` | Indent per child level |
-| `accordion` | `bool` | `true` | Collapses other parents at the same level when one expands |
-| `iconFillOnSelected` | `bool` | `true` | Selected items use the filled font icon style |
+| `accordion` | `bool` | `true` | Collapse siblings when one expands |
+| `iconFillOnSelected` | `bool` | `true` | Selected item font icon uses fill style |
 | `bg` | `uint32_t` | `HIYUI_DEFAULT` | Background color |
-| `activeColor` | `uint32_t` | `HIYUI_DEFAULT` | Selection indicator background color |
+| `activeColor` | `uint32_t` | `HIYUI_DEFAULT` | Selected item background color |
 | `activeTextColor` | `uint32_t` | `HIYUI_DEFAULT` | Selected item text color |
 | `hoverColor` | `uint32_t` | `HIYUI_DEFAULT` | Hover background color |
 | `textColor` | `uint32_t` | `HIYUI_DEFAULT` | Unselected item text color |
-| `fontSize` | `int` | `0` | `0` uses the theme default font size |
+| `fontSize` | `int` | `0` | `0` uses theme font size |
 | `iconSize` | `int` | `20` | Icon size |
 | `padding` | `int` | `8` | Inner padding |
-| `mode` | `MenuMode` | `MenuMode::Wide` | Initial display mode |
-| `collapsedWidth` | `int` | `56` | Width in `NarrowIcon` mode |
-| `narrowIconTextWidth` | `int` | `88` | Width in `NarrowIconText` mode |
-| `showToggleBtn` | `bool` | `true` | Whether the mode toggle button is shown |
-| `toggleBtnPos` | `ToggleBtnPos` | `ToggleBtnPos::Bottom` | Mode toggle button position |
-| `toggleIcon` | `uint32_t` | `0` | The current version always shows the default arrow; setting this field does not change the icon |
+| `mode` | `MenuMode` | `Wide` | Initial display mode |
+| `collapsedWidth` | `int` | `56` | Width in NarrowIcon mode |
+| `narrowIconTextWidth` | `int` | `88` | Width in NarrowIconText mode |
+| `showToggleBtn` | `bool` | `true` | Show mode toggle button |
+| `toggleBtnPos` | `ToggleBtnPos` | `Bottom` | Toggle button position: `Bottom`, `Top`, `None` |
+| `toggleIcon` | `uint32_t` | `0` | Not effective in current version; always shows default arrow |
 
 ### MenuItem
 
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |
-| `text` | `const char *` | `nullptr` | UTF-8 text |
-| `iconSrc` | `const void *` | `nullptr` | Image source |
-| `iconCodepoint` | `uint32_t` | `0` | Font icon codepoint; overrides `iconSrc` when non-zero |
+| `text` | `const char *` | `nullptr` | Text |
+| `iconSrc` | `const void *` | `nullptr` | Image icon |
+| `iconCodepoint` | `uint32_t` | `0` | Font icon; overrides `iconSrc` when non-zero |
 | `iconStyle` | `FontIconStyle` | `{}` | Font icon style |
-| `separator` | `bool` | `false` | Whether the item is a separator; separators are excluded from leaf indices |
-| `groupTag` | `const char *` | `nullptr` | Group text above the separator; used only by separators |
-| `expanded` | `bool` | `false` | Initial expanded state of a parent item |
-| `data` | `int` | `0` | Application data associated with a leaf item |
-| `children` | `std::vector<MenuItem>` | `{}` | When non-empty, the item is an expandable parent |
+| `separator` | `bool` | `false` | Acts as separator |
+| `groupTag` | `const char *` | `nullptr` | Group title above separator; only effective on separator |
+| `expanded` | `bool` | `false` | Parent initial expanded state |
+| `data` | `int` | `0` | Application data |
+| `children` | `std::vector<MenuItem>` | `{}` | Child items; non-empty makes parent expandable |
 
-### Display modes and button position
-
-| Value | Description |
+| `MenuMode` Value | Description |
 | --- | --- |
-| `MenuMode::Wide` | Icons and text side by side; children expand inside the menu |
-| `MenuMode::NarrowIcon` | Icons only; hovering a parent shows its submenu |
-| `MenuMode::NarrowIconText` | Icon above text; hovering a parent shows its submenu |
-| `ToggleBtnPos::Bottom` | Toggle button at the bottom |
-| `ToggleBtnPos::Top` | Toggle button at the top |
-| `ToggleBtnPos::None` | Toggle button hidden |
+| `Wide` | Icon left, text right; children expand inside menu |
+| `NarrowIcon` | Icons only; children popup on hover |
+| `NarrowIconText` | Icon above text; children popup on hover |
 
-### Runtime methods
+### Two Index Types
+
+| Index | Range | Methods |
+| --- | --- | --- |
+| Leaf | Only selectable leaf nodes | `selectedIndex()`, `itemData()`, `onChange()` |
+| Node | All items in preorder traversal | `expandItem()`, `itemText()`, `onExpand()` |
+
+In example above, "Settings" node index is `2`; "General" leaf index is `2`, node index is `3`.
+
+### Methods
 
 | Method | Returns | Description |
 | --- | --- | --- |
-| `init(Widget &)` | `Menu &` | Mounts to a parent widget |
-| `items(const std::vector<MenuItem> &, Notify)` | `Menu &` | Replaces the whole menu tree; a valid leaf index is kept, otherwise nothing is selected |
-| `selectedIndex(int, Notify)` | `Menu &` | Selects a leaf; `HIYUI_NO_SELECTION` clears the selection, other out-of-range values are no-ops |
-| `selectedIndex()` | `int` | Current leaf index; `HIYUI_NO_SELECTION` when nothing is selected |
-| `itemData(int)` | `int` | Reads `data` by leaf index; returns `0` when out of range |
-| `expandItem(int, bool = true)` | `Menu &` | Expands or collapses a parent by preorder index; the preorder index is the position in a preorder traversal of the whole tree, including parents, leaves, and separators |
-| `collapseAll()` | `Menu &` | Collapses all expanded parents |
-| `mode(MenuMode)`, `mode()` | `Menu &` / `MenuMode` | Sets or reads the display mode |
-| `collapsed(bool)` | `Menu &` | `true` switches to `NarrowIcon`, `false` to `Wide` |
-| `isCollapsed()` | `bool` | Returns `true` in both narrow modes |
-| `itemText(int, const char *)` | `Menu &` | Updates text by preorder index and removes the item's translation binding |
-| `itemText(int, LocalizedText)` | `Menu &` | Binds node text; language switches keep the selection and expansion state |
-| `onChange(callback, EventHandle * = nullptr)` | `Menu &` | The callback receives the new leaf index |
-| `onActivate(callback, EventHandle * = nullptr)` | `Menu &` | Notifies when a leaf is clicked; clicking the current item again also fires |
-| `onExpand(callback, EventHandle * = nullptr)` | `Menu &` | The callback receives the preorder index and the expanded state |
-| `onCollapse(callback, EventHandle * = nullptr)` | `Menu &` | On display mode switches, the callback receives whether the menu is in a narrow mode |
+| `items(list, notify)` | `Menu &` | Replace entire menu; keep selection if leaf index still valid, else no selection |
+| `selectedIndex(leaf, notify)` | `Menu &` | Select leaf node; `HIYUI_NO_SELECTION` clears, out of range no-op |
+| `selectedIndex()` | `int` | Current leaf index; `HIYUI_NO_SELECTION` if none |
+| `itemData(leaf)` | `int` | Leaf node's `data`; returns `0` if out of range |
+| `expandItem(node, expanded = true)` | `Menu &` | Expand or collapse parent |
+| `collapseAll()` | `Menu &` | Collapse all parents |
+| `mode(MenuMode)` / `mode()` | `Menu &` / `MenuMode` | Set or get display mode |
+| `collapsed(bool)` | `Menu &` | `true` switches to `NarrowIcon`, `false` switches to `Wide` |
+| `isCollapsed()` | `bool` | Returns `true` for both narrow modes |
+| `itemText(node, text)` | `Menu &` | Update text; out of range no-op, `nullptr` shows empty |
+| `onChange(f)` | `Menu &` | `f(int leaf)` when selected item changes |
+| `onActivate(f)` | `Menu &` | Fired on leaf click; repeated click on current item also fires |
+| `onExpand(f)` | `Menu &` | `f(int node, bool expanded)` |
+| `onCollapse(f)` | `Menu &` | Display mode switch; parameter is narrow mode flag |
 
-### Indices and rebuild
-
-Leaf indices count only selectable leaves. In the example above, "常规" has leaf index `2` and preorder index `3`; "设置" has preorder index `2`.
-
-`items()` invalidates the `Ref` of old rows immediately; the actual release happens in the UI main loop. Passing an empty collection clears the selection; rebuilding also removes translation bindings on old entries. `itemText()` is a no-op when out of range, shows empty text for `nullptr`, and for separators only updates an existing group label.
+After `items()` call, old menu row `Ref` immediately invalid.
 
 ## MenuBar
 
-The top menu bar consists of top-level menus and `ContextMenuItem` submenus and is available only in `LV_USE_SDL3` desktop builds.
-
-### Header
-
-`#include <hiyui/widget/menu_bar.h>`
-
-### Minimal example
-
-Creates a top-level menu with two children.
+Desktop top menu bar. Available only in SDL desktop builds.
 
 ```cpp
+#include <hiyui/widget/menu_bar.h>
+
 MenuBar bar;
 bar.init(parent);
-bar.items({{.text = "文件", .children = {{.text = "打开"}, {.text = "保存"}}}});
+bar.items({{.text = "File", .children = {{.text = "Open"}, {.text = "Save"}}}});
 ```
 
 ### Props
 
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |
-| `height` | `int` | `36` | Menu bar height |
+| `height` | `int` | `36` | Height |
 | `bg` | `uint32_t` | `HIYUI_DEFAULT` | Background color |
 | `textColor` | `uint32_t` | `HIYUI_DEFAULT` | Text color |
-| `hoverColor` | `uint32_t` | `HIYUI_DEFAULT` | Hover color of top-level items |
-| `activeColor` | `uint32_t` | `HIYUI_DEFAULT` | Background color of top-level items while a menu is open |
-| `fontSize` | `int` | `0` | `0` uses the theme default font size |
-| `itemPaddingX` | `int` | `12` | Horizontal padding of top-level items |
-| `popupMode` | `PopupMode` | `PopupMode::Inline` | Submenu presentation |
+| `hoverColor` | `uint32_t` | `HIYUI_DEFAULT` | Top-level item hover color |
+| `activeColor` | `uint32_t` | `HIYUI_DEFAULT` | Top-level item background color when dropdown opens |
+| `fontSize` | `int` | `0` | `0` uses theme font size |
+| `itemPaddingX` | `int` | `12` | Top-level item horizontal padding |
+| `popupMode` | `PopupMode` | `Inline` | `Inline` popups inside window; `Window` uses independent system window, falls back to `Inline` if creation fails |
 
 ### MenuBarItem
 
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |
 | `text` | `const char *` | `nullptr` | Top-level item text |
-| `iconCodepoint` | `uint32_t` | `0` | Font icon codepoint; `0` shows no icon |
+| `iconCodepoint` | `uint32_t` | `0` | Font icon; `0` hides |
 | `iconStyle` | `FontIconStyle` | `{}` | Font icon style |
-| `disabled` | `bool` | `false` | When disabled, clicks do not open the menu |
-| `children` | `std::vector<ContextMenuItem>` | `{}` | Submenu entries |
-| `localizedText` | `std::optional<LocalizedText>` | `{}` | When set, overrides `text` and updates with the language |
+| `disabled` | `bool` | `false` | Disabled; click does not open dropdown |
+| `children` | `std::vector<ContextMenuItem>` | `{}` | Dropdown menu items |
+| `localizedText` | `std::optional<LocalizedText>` | `{}` | When set, replaces `text` and switches with language |
 
-### Popup modes
-
-| Value | Description |
-| --- | --- |
-| `PopupMode::Inline` | Shown inside the current window |
-| `PopupMode::Window` | Uses a separate system child window; uses `Inline` when the parent display cannot be determined |
-
-### Runtime methods
+### Methods
 
 | Method | Returns | Description |
 | --- | --- | --- |
-| `init(Widget &)` | `MenuBar &` | Mounts to a parent widget |
-| `items(const std::vector<MenuBarItem> &)` | `MenuBar &` | Replaces all top-level items and submenus; an empty collection clears the menu bar |
+| `items(list)` | `MenuBar &` | Replace all menus; empty list clears |
+| `palette(MenuBarPalette)` | `MenuBar &` | Change colors, keep menus and shortcuts; can call before mount |
 
-Submenu leaf items handle actions through `ContextMenuItem::action` and register desktop shortcuts through `accelerator`. Replacing menu items or destroying the menu bar removes the old shortcuts. Submenu text can be bound to a translation with `localizedText`; descriptors are copied on assignment.
+`MenuBarPalette` fields are `bg`, `textColor`, `hoverColor`, `activeColor`, `activeTextColor`, `disabledTextColor`, all default `HIYUI_DEFAULT`.
+
+Dropdown items respond through `ContextMenuItem::action` and register shortcuts via `accelerator`. Replacing or deleting menu auto-unregisters old shortcuts.
 
 ## Tabs
 
-A tabbed container made of a tab bar and content panels, supporting four positions and overflow scrolling.
-
-### Header
-
-`#include <hiyui/widget/tabs.h>`
-
-### Minimal example
-
-Creates two pages and places a label on the first page.
+Tab bar with content panels at four positions.
 
 ```cpp
+#include <hiyui/widget/tabs.h>
+
 Tabs tabs({.width = 600, .height = 360});
 tabs.init(parent);
-tabs.items({{.text = "常规"}, {.text = "网络"}});
+tabs.items({{.text = "General"}, {.text = "Network"}});
 tabs.tabPanel(0, [](Widget &panel) {
-  Label({.text = "常规设置"}).init(panel);
+  Label({.text = "General Settings"}).init(panel);
 });
 ```
 
@@ -188,71 +178,54 @@ tabs.tabPanel(0, [](Widget &panel) {
 
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |
-| `activeIndex` | `int` | `0` | Initial active index |
-| `position` | `TabPosition` | `TabPosition::Top` | Tab bar position |
-| `tabBarHeight` | `int` | `44` | Height of top/bottom bars; width of left/right bars |
-| `width` | `int` | `HIYUI_AUTO` | Fills the parent width by default |
-| `height` | `int` | `HIYUI_AUTO` | Sized to content by default |
-| `activeColor` | `uint32_t` | `HIYUI_DEFAULT` | Active item color, theme Primary by default |
-| `inactiveColor` | `uint32_t` | `HIYUI_DEFAULT` | Inactive item color, theme TextSecondary by default |
+| `activeIndex` | `int` | `0` | Initial active tab |
+| `position` | `TabPosition` | `Top` | Tab bar position: `Top`, `Bottom`, `Left`, `Right` |
+| `tabBarHeight` | `int` | `44` | Tab bar height; width when on left/right |
+| `width` | `int` | `HIYUI_AUTO` | Auto fills parent |
+| `height` | `int` | `HIYUI_AUTO` | Auto adapts to content |
+| `activeColor` | `uint32_t` | `HIYUI_DEFAULT` | Active tab color, theme Primary default |
+| `inactiveColor` | `uint32_t` | `HIYUI_DEFAULT` | Inactive tab color, theme TextSecondary default |
 | `bg` | `uint32_t` | `HIYUI_DEFAULT` | Background color |
-| `fontSize` | `int` | `0` | `0` uses the theme default font size |
-| `maxVisibleTabs` | `int` | `0` | `0` decides overflow by the actual size; a positive value also shows the scroll entry once the count exceeds it |
+| `fontSize` | `int` | `0` | `0` uses theme font size |
+| `maxVisibleTabs` | `int` | `0` | `0` determine overflow by width; positive shows scroll entry when exceeds count |
 
 ### TabItem
 
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |
-| `text` | `const char *` | `nullptr` | Tab text, copied on assignment |
-| `iconCodepoint` | `uint32_t` | `0` | Font icon codepoint |
-| `iconSrc` | `const void *` | `nullptr` | Image source |
+| `text` | `const char *` | `nullptr` | Text, copied when set |
+| `iconCodepoint` | `uint32_t` | `0` | Font icon |
+| `iconSrc` | `const void *` | `nullptr` | Image icon |
 | `iconStyle` | `FontIconStyle` | `{}` | Font icon style |
 | `data` | `int` | `0` | Application data |
 
-### Tab bar position
-
-| Value | Description |
-| --- | --- |
-| `TabPosition::Top` | Above the content |
-| `TabPosition::Bottom` | Below the content |
-| `TabPosition::Left` | Left of the content |
-| `TabPosition::Right` | Right of the content |
-
-### Runtime methods
+### Methods
 
 | Method | Returns | Description |
 | --- | --- | --- |
-| `init(Widget &)` | `Tabs &` | Mounts to a parent widget |
-| `items(const std::vector<TabItem> &, Notify)` | `Tabs &` | Replaces the tab collection, destroying the old panels and their content; old panel references become invalid |
-| `appendItems(const std::vector<TabItem> &, Notify)` | `Tabs &` | Appends tabs, keeping existing panels and their content |
-| `activeIndex(int, Notify)` | `Tabs &` | Switches the active tab and content page; out-of-range values are no-ops |
-| `activeIndex()` | `int` | Current index; `HIYUI_NO_SELECTION` when the collection is empty |
-| `position(TabPosition)` | `Tabs &` | Switches the tab bar direction at runtime |
-| `tabPanel(int, builder)` | `Tabs &` | Runs `builder(Widget &)` on the given panel; not run when out of range |
-| `tabContent(int)` | `lv_obj_t *` | Borrows the panel object; returns `nullptr` when out of range; `tabPanel()` can be used to build content |
-| `itemData(int)` | `int` | Reads application data; returns `0` when out of range |
-| `itemText(int, const char *)`, `itemText(int, LocalizedText)` | `Tabs &` | Updates or binds tab text, keeping content and selection; plain strings remove the binding |
-| `activeColor(ThemeRole)`, `inactiveColor(ThemeRole)` | `Tabs &` | Binds the active and inactive item colors to theme roles |
-| `onChange(callback, EventHandle * = nullptr)` | `Tabs &` | The callback receives the active index |
+| `items(list, notify)` | `Tabs &` | Replace all tabs; old panels and content destroyed |
+| `appendItems(list, notify)` | `Tabs &` | Append tabs; keep existing panels |
+| `activeIndex(i, notify)` | `Tabs &` | Switch tab; out of range no-op |
+| `activeIndex()` | `int` | Current index; `HIYUI_NO_SELECTION` if no tabs |
+| `position(TabPosition)` | `Tabs &` | Change tab bar position at runtime |
+| `tabPanel(i, builder)` | `Tabs &` | Fill page `i` with `builder(Widget &panel)`; out of range no-op |
+| `itemData(i)` | `int` | Application data; returns `0` if out of range |
+| `itemText(i, text)` | `Tabs &` | Update tab text |
+| `activeColor(ThemeRole)`, `inactiveColor(ThemeRole)` | `Tabs &` | Bind colors to theme roles |
+| `onChange(f)` | `Tabs &` | `f(int index)` |
 
-After the tab count or the parent container size changes, the overflow entry updates with layout. When content page scrolling settles, the active index and the indicator are synchronized. `items()` removes translation bindings on old entries; `appendItems()` keeps existing panels.
+Scrolling content page updates active tab and indicator synchronously.
 
 ## TabsEx
 
-The session tab bar provides connection state, close requests, renaming, Pin grouping, and drag reordering; content pages are managed by the application.
-
-### Header
-
-`#include <hiyui/widget/tabs_ex.h>`
-
-### Minimal example
-
-Creates two session tabs and sets the connection state of the first item.
+Session tab bar for terminals, remote connections, and multi-session scenarios. Content area managed by application.
 
 ```cpp
+#include <hiyui/widget/tabs_ex.h>
+
 TabsEx tabs;
 tabs.init(parent);
-tabs.items({{.title = "本地", .host = "127.0.0.1"}, {.host = "192.168.1.10"}});
+tabs.items({{.title = "Local", .host = "127.0.0.1"}, {.host = "192.168.1.10"}});
 tabs.connectionState(0, TabConnectionState::Connected);
 ```
 
@@ -260,216 +233,175 @@ tabs.connectionState(0, TabConnectionState::Connected);
 
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |
-| `activeIndex` | `int` | `0` | Initial active index |
-| `width` | `int` | `HIYUI_AUTO` | Fills the parent width by default |
-| `height` | `int` | `36` | Tab bar height |
-| `fontSize` | `int` | `0` | `0` uses the theme default font size |
+| `activeIndex` | `int` | `0` | Initial active tab |
+| `width` | `int` | `HIYUI_AUTO` | Auto fills parent |
+| `height` | `int` | `36` | Height |
+| `fontSize` | `int` | `0` | `0` uses theme font size |
 | `bg` | `uint32_t` | `HIYUI_DEFAULT` | Background color |
-| `activeBg` | `uint32_t` | `HIYUI_DEFAULT` | Active item background color |
-| `indicatorColor` | `uint32_t` | `HIYUI_DEFAULT` | Indicator color, theme Primary by default |
-| `indicatorSide` | `TabIndicatorSide` | `TabIndicatorSide::Bottom` | Indicator position |
-| `animated` | `bool` | `true` | Animation of the active indicator and scroll positioning, also controlled by the theme animation switch |
+| `activeBg` | `uint32_t` | `HIYUI_DEFAULT` | Active tab background color |
+| `indicatorColor` | `uint32_t` | `HIYUI_DEFAULT` | Indicator color, theme Primary default |
+| `indicatorSide` | `TabIndicatorSide` | `Bottom` | Indicator position: `Bottom`, `Top` |
+| `animated` | `bool` | `true` | Indicator and scroll animation; also closes when theme disables animation |
 
 ### TabsExItem
 
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |
-| `title` | `const char *` | `nullptr` | Title; `host` is shown when empty, copied on assignment |
-| `host` | `const char *` | `nullptr` | Host or IP text, copied on assignment |
-| `iconCodepoint` | `uint32_t` | `0` | Font icon codepoint; overrides `iconSrc` when non-zero |
-| `iconSrc` | `const void *` | `nullptr` | Image paths are copied on assignment; descriptors and their pixels are borrowed until the item is removed or replaced |
+| `title` | `const char *` | `nullptr` | Title; shows `host` when empty |
+| `host` | `const char *` | `nullptr` | Host name or IP |
+| `iconCodepoint` | `uint32_t` | `0` | Font icon; overrides `iconSrc` when non-zero |
+| `iconSrc` | `const void *` | `nullptr` | Image icon; path is copied, descriptor must stay valid while item exists |
 | `iconStyle` | `FontIconStyle` | `{}` | Font icon style |
-| `connection` | `TabConnectionState` | `TabConnectionState::Disconnected` | Connection state |
-| `showStatus` | `bool` | `true` | Shows the status dot |
-| `closable` | `bool` | `true` | Allows closing; the close button appears on hover or when active |
-| `pinned` | `bool` | `false` | Places the item in the Pin group |
-| `disabled` | `bool` | `false` | Disables activation and dragging |
+| `connection` | `TabConnectionState` | `Disconnected` | `Connected`, `Disconnected`, `Error`, `Connecting` |
+| `showStatus` | `bool` | `true` | Show status dot |
+| `closable` | `bool` | `true` | Can close; close button shows on hover or active |
+| `pinned` | `bool` | `false` | Pin to left group |
+| `disabled` | `bool` | `false` | Cannot activate and drag |
 | `data` | `int` | `0` | Application data |
 
-### Connection state and indicator
-
-| Value | Description |
-| --- | --- |
-| `TabConnectionState::Connected` | Connected |
-| `TabConnectionState::Disconnected` | Disconnected |
-| `TabConnectionState::Error` | Connection error |
-| `TabConnectionState::Connecting` | Connecting |
-| `TabIndicatorSide::Bottom` | Indicator at the bottom |
-| `TabIndicatorSide::Top` | Indicator at the top |
-
-### Runtime methods
+### Methods
 
 | Method | Returns | Description |
 | --- | --- | --- |
-| `init(Widget &)` | `TabsEx &` | Mounts to a parent widget |
-| `items(const std::vector<TabsExItem> &, Notify)` | `TabsEx &` | Replaces all entries, ordered by Pin state; also accepts an initializer list |
-| `append(const TabsExItem &, Notify)` | `TabsEx &` | Appends to the matching group |
-| `removeTab(int, Notify)` | `TabsEx &` | Removes the item at the given index; out-of-range is a no-op |
-| `activeIndex(int, Notify)`, `activeIndex()` | `TabsEx &` / `int` | Sets or reads the active index; disabled items and out-of-range settings are no-ops, `HIYUI_NO_SELECTION` when nothing is selectable |
-| `scrollToTab(int)` | `TabsEx &` | Scrolls to the given tab; out-of-range is a no-op |
+| `items(list, notify)` | `TabsEx &` | Replace all tabs; also accepts title list `{"a", "b"}` |
+| `append(item, notify)` | `TabsEx &` | Append to its group end |
+| `removeTab(i, notify)` | `TabsEx &` | Delete tab; out of range no-op |
+| `activeIndex(i, notify)` / `activeIndex()` | `TabsEx &` / `int` | Set or get active; disabled and out of range no-op; `HIYUI_NO_SELECTION` if no selectable |
+| `scrollToTab(i)` | `TabsEx &` | Scroll to tab |
 | `itemCount()` | `int` | Tab count |
-| `itemData(int)` | `int` | Application data; returns `0` when out of range |
-| `tabTitle(int)` | `std::string` | Copy of the currently displayed title; empty string when out of range |
-| `connectionState(int, TabConnectionState)` | `TabsEx &` | Updates the connection state |
-| `closable(int, bool)` | `TabsEx &` | Sets whether closing is allowed |
-| `pinned(int, bool = true, Notify)`, `isPinned(int)` | `TabsEx &` / `bool` | Updates the group or queries the Pin state; out-of-range queries return `false` |
-| `rename(int, const char *)` | `TabsEx &` | Copies the new title; a null pointer or empty string restores showing `host` |
-| `onChange()`, `onCloseRequest()`, `onNewRequest()` | `TabsEx &` | Binds activation, close request, and new request callbacks |
-| `onRightClick()`, `onRename()`, `onReorder()` | `TabsEx &` | Binds right-click, rename commit, and drag reorder callbacks |
+| `itemData(i)` | `int` | Application data; returns `0` if out of range |
+| `tabTitle(i)` | `std::string` | Currently displayed title; empty if out of range |
+| `connectionState(i, state)` | `TabsEx &` | Update connection state |
+| `closable(i, bool)` | `TabsEx &` | Set closable |
+| `pinned(i, bool = true, notify)` / `isPinned(i)` | `TabsEx &` / `bool` | Set or query pin state |
+| `rename(i, title)` | `TabsEx &` | Change title; `nullptr` or empty restores `host` display |
 
-The event methods above accept a callback and an optional `EventHandle *`. Callbacks can take `const TabsExEvent &`, an index, or no parameters.
+### Events
 
-### Events and interaction
-
-| Value | Description |
+| Method | Trigger |
 | --- | --- |
-| `TabsExEventType::Changed` | The active index changed |
-| `TabsExEventType::CloseRequest` | Close requested; the application completes removal by calling `removeTab()` |
-| `TabsExEventType::NewRequest` | New tab requested; `index` is `HIYUI_NO_SELECTION` |
-| `TabsExEventType::RightClick` | Right click on a tab |
-| `TabsExEventType::Rename` | The user confirmed a rename |
-| `TabsExEventType::Reorder` | Drag reorder finished |
+| `onChange(f)` | Active item changes |
+| `onCloseRequest(f)` | Close button clicked. Component does not auto-delete tab; app cleans up session then calls `removeTab()` |
+| `onNewRequest(f)` | New button clicked; `index` is `HIYUI_NO_SELECTION` |
+| `onRightClick(f)` | Right click tab |
+| `onRename(f)` | Double-click title edit, Enter submits; Esc or blur cancels |
+| `onReorder(f)` | Drag reorder completed |
 
-In `TabsExEvent`, `index` is the current tab index and `previousIndex` is the index before an activation change or at drag start; `data`, `text`, and `pinned` refer to the current item. `text` is valid only during the callback; copy the string when it needs to be kept.
+Callbacks can take no args, `int index`, or `const TabsExEvent &`:
 
-Pinned items are placed before normal items, and dragging moves an item only within its own group. Pinning, removal, and reordering change indices; the application can associate sessions with `data`. Double-clicking a title starts editing, Enter commits, and Escape or losing focus cancels. When tabs overflow, they can be scrolled or located through the list entry.
+| Field | Description |
+| --- | --- |
+| `type` | Event type |
+| `index` | Current tab index |
+| `previousIndex` | Index before active change or drag start |
+| `data` | Tab's `data` |
+| `text` | Current title, valid only in callback; copy to save |
+| `pinned` | Is pinned |
+
+Pinned tabs sort before normal tabs; drag moves within same group. Pinning, delete, reorder all change indices; use `data` to track sessions more reliably.
 
 ## Pagination
 
-Page numbers start at `1`; with a finite width the number of visible page numbers is reduced automatically.
-
-### Header
-
-`#include <hiyui/widget/pagination.h>`
-
-### Minimal example
-
-Creates pagination for 500 records and fills the parent width.
+Page numbers start at `1`. Width reduction auto-hides pages.
 
 ```cpp
+#include <hiyui/widget/pagination.h>
+
 Pagination pagination({.total = 500, .pageSize = 10});
-pagination.init(parent);
-pagination.fillWidth();
+pagination.init(parent).fillWidth();
 ```
 
 ### Props
 
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |
-| `total` | `int` | `0` | Total record count |
+| `total` | `int` | `0` | Total records |
 | `current` | `int` | `1` | Initial page number |
 | `pageSize` | `int` | `10` | Records per page |
-| `width` | `int` | `HIYUI_AUTO` | Sized to content by default; visible page numbers shrink within a finite width |
-| `activeColor` | `uint32_t` | `HIYUI_DEFAULT` | Current page color, theme Primary by default |
+| `width` | `int` | `HIYUI_AUTO` | Auto sizes to content |
+| `activeColor` | `uint32_t` | `HIYUI_DEFAULT` | Current page color, theme Primary default |
 | `textColor` | `uint32_t` | `HIYUI_DEFAULT` | Page number text color |
-| `fontSize` | `int` | `0` | `0` uses the default font size |
+| `fontSize` | `int` | `0` | `0` uses theme font size |
 | `buttonSize` | `int` | `32` | Page button size |
 
-### Runtime methods
+### Methods
 
 | Method | Returns | Description |
 | --- | --- | --- |
-| `init(Widget &)` | `Pagination &` | Mounts to a parent widget |
-| `currentPage(int, Notify)` | `Pagination &` | Jumps to the given page; out-of-range is a no-op |
+| `currentPage(page, notify)` | `Pagination &` | Jump to page; out of range no-op |
 | `currentPage()` | `int` | Current page number |
-| `totalPages()` | `int` | Total page count, at least `1` |
-| `activeColor(ThemeRole)`, `textColor(ThemeRole)` | `Pagination &` | Binds the current-page and other-page colors to theme roles |
-| `onChange(callback, EventHandle * = nullptr)` | `Pagination &` | The callback receives the new page number |
+| `totalPages()` | `int` | Total pages, at least `1` |
+| `activeColor(ThemeRole)`, `textColor(ThemeRole)` | `Pagination &` | Bind colors to theme roles |
+| `onChange(f)` | `Pagination &` | `f(int page)` |
 
-With `total <= 0` or `pageSize <= 0`, one page is shown. At most five page numbers are visible, and the current page highlight sits in the middle of the page number area; changing the width does not change the current page. When the theme disables animation, switching lands on the target page immediately.
+When `total` or `pageSize` <= `0`, shows one page. At most 5 pages visible, current centered.
 
 ## Segmented
 
-The segmented radio control supports a selection thumb, icons, and per-item disabling.
-
-### Header
-
-`#include <hiyui/widget/segmented.h>`
-
-### Minimal example
-
-Creates three options with the second item selected initially.
+Segmented single selection with thumb below selected item.
 
 ```cpp
+#include <hiyui/widget/segmented.h>
+
 Segmented segmented({.selectedIndex = 1});
 segmented.init(parent);
-segmented.items({"日", "周", "月"});
+segmented.items({"Day", "Week", "Month"});
 ```
 
 ### Props
 
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |
-| `selectedIndex` | `int` | `0` | Initial selected index |
-| `size` | `SegmentedSize` | `SegmentedSize::Medium` | Size preset |
-| `width` | `int` | `HIYUI_AUTO` | Fills the parent width by default |
-| `height` | `int` | `HIYUI_AUTO` | Determined by the size preset by default |
+| `selectedIndex` | `int` | `0` | Initial selected item |
+| `size` | `SegmentedSize` | `Medium` | Size preset |
+| `display` | `SegmentedDisplay` | `IconAndText` | `IconAndText` shows text and icon; `IconOnly` shows icon grid, items without icon show text |
+| `width` | `int` | `HIYUI_AUTO` | Auto fills parent |
+| `height` | `int` | `HIYUI_AUTO` | Auto determined by `size` |
 | `activeColor` | `uint32_t` | `HIYUI_DEFAULT` | Selected item text color |
-| `activeBg` | `uint32_t` | `HIYUI_DEFAULT` | Selection thumb background color |
-| `bg` | `uint32_t` | `HIYUI_DEFAULT` | Overall background color |
+| `activeBg` | `uint32_t` | `HIYUI_DEFAULT` | Thumb color |
+| `bg` | `uint32_t` | `HIYUI_DEFAULT` | Background color |
 | `textColor` | `uint32_t` | `HIYUI_DEFAULT` | Unselected item text color |
-| `fontSize` | `int` | `0` | `0` is determined by the size preset |
-| `radius` | `int` | `HIYUI_NONE_INT` | Determined by the size preset when unset |
-| `animated` | `bool` | `true` | Thumb animation, also controlled by the theme animation switch |
+| `fontSize` | `int` | `0` | `0` determined by `size` |
+| `radius` | `int` | `HIYUI_NONE_INT` | Determined by `size` when unset |
+| `animated` | `bool` | `true` | Thumb animation; also closes when theme disables animation |
+
+| `SegmentedSize` Value | Height | Font Size | Radius |
+| --- | --- | --- | --- |
+| `Small` | `26` | `12` | `4` |
+| `Medium` | `32` | `14` | `6` |
+| `Large` | `40` | `16` | `8` |
+| `Fit` | Use `height`; defaults to `32` when unset | — | — |
 
 ### SegmentedItem
 
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |
-| `text` | `const char *` | `nullptr` | UTF-8 text |
-| `iconCodepoint` | `uint32_t` | `0` | Font icon codepoint |
-| `iconSrc` | `const void *` | `nullptr` | Image source |
+| `text` | `const char *` | `nullptr` | Text |
+| `tooltip` | `const char *` | `nullptr` | Hover hint |
+| `iconCodepoint` | `uint32_t` | `0` | Font icon |
+| `selectedIconCodepoint` | `uint32_t` | `0` | Selected icon; icon shape transitions on switch; `0` uses `iconCodepoint` |
+| `iconSrc` | `const void *` | `nullptr` | Image icon |
 | `iconStyle` | `FontIconStyle` | `{}` | Font icon style |
-| `disabled` | `bool` | `false` | Disables selecting the item |
+| `disabled` | `bool` | `false` | Disabled |
 | `data` | `int` | `0` | Application data |
 
-### Size presets
-
-| Value | Description |
-| --- | --- |
-| `SegmentedSize::Small` | Default height `26`, font size `12`, radius `4` |
-| `SegmentedSize::Medium` | Default height `32`, font size `14`, radius `6` |
-| `SegmentedSize::Large` | Default height `40`, font size `16`, radius `8` |
-| `SegmentedSize::Fit` | Uses an explicit `height`; `32` when height is unset |
-
-### Runtime methods
+### Methods
 
 | Method | Returns | Description |
 | --- | --- | --- |
-| `init(Widget &)` | `Segmented &` | Mounts to a parent widget |
-| `items(const std::vector<SegmentedItem> &, Notify)` | `Segmented &` | Replaces the collection; the selection is kept while the current index stays valid and selectable |
-| `items(std::initializer_list<const char *>, Notify)` | `Segmented &` | Sets plain text options |
-| `selectedIndex(int, Notify)` | `Segmented &` | Selects the given item; out-of-range or disabled items are no-ops |
-| `selectedIndex()` | `int` | Current index; `HIYUI_NO_SELECTION` when nothing is selectable |
-| `itemData(int)` | `int` | Application data; returns `0` when out of range |
-| `itemText(int, const char *)`, `itemText(int, LocalizedText)` | `Segmented &` | Updates or binds option text; plain strings remove the binding |
-| `disableItem(int, bool = true, Notify)` | `Segmented &` | Sets the disabled state of one item and adjusts the selection as needed |
-| `activeColor(ThemeRole)`, `activeBg(ThemeRole)`, `textColor(ThemeRole)` | `Segmented &` | Binds the selected item text, thumb background, and unselected item text colors |
-| `onChange(callback, EventHandle * = nullptr)` | `Segmented &` | The callback receives the new index |
+| `items(list, notify)` | `Segmented &` | Replace options; also accepts text list; keep selection if still valid |
+| `selectedIndex(i, notify)` | `Segmented &` | Select; out of range or disabled no-op |
+| `selectedIndex()` | `int` | Current selection; `HIYUI_NO_SELECTION` if none selectable |
+| `itemData(i)` | `int` | Application data; returns `0` if out of range |
+| `itemText(i, text)` | `Segmented &` | Update text, does not trigger `onChange()` |
+| `disableItem(i, disable = true, notify)` | `Segmented &` | Disable or enable single item |
+| `activeColor(ThemeRole)`, `activeBg(ThemeRole)`, `textColor(ThemeRole)` | `Segmented &` | Bind colors to theme roles |
+| `onChange(f)` | `Segmented &` | `f(int index)` |
 
-When the current item is disabled, the first available item to its left is selected; when none is available on the left, the first available item on the right is selected. With all items disabled nothing is selected, and re-enabling an item selects it. Replacing the collection removes translation bindings on old entries; updating a single item's text keeps the selection.
+Disabling current selection picks first available left; if none, first available right. All disabled means none selected; re-enabling picks that item.
 
-## C interface
+## Related Pages
 
-`<hiyui/c/nav.h>` provides Menu, MenuBar, Tabs, Pagination, and Segmented; TabsEx uses `<hiyui/c/tabs_ex.h>`. Passing `NULL` as the Props pointer of a create function uses the widget's default configuration; with an explicit struct, set each field according to the C header.
-
-| Widget | C interface |
-| --- | --- |
-| Menu | `hiyui_menu_create()`, `hiyui_menu_set_items()`, `hiyui_menu_set_selected()`, `hiyui_menu_get_selected()`, `hiyui_menu_item_data()`, `hiyui_menu_set_mode()`, `hiyui_menu_get_mode()`, `hiyui_menu_set_collapsed()`, `hiyui_menu_is_collapsed()`, `hiyui_menu_expand_item()`, `hiyui_menu_collapse_all()`; events are `hiyui_menu_on_change()`, `hiyui_menu_on_activate()`, `hiyui_menu_on_expand()`, `hiyui_menu_on_collapse()` |
-| MenuBar | `hiyui_menu_bar_create()`, `hiyui_menu_bar_set_items()`; child items handle actions through `action` or `action_ex` |
-| Tabs | `hiyui_tabs_create()`, `hiyui_tabs_set_items()`, `hiyui_tabs_append_items()`, `hiyui_tabs_content()`, `hiyui_tabs_set_active_index()`, `hiyui_tabs_get_active_index()`, `hiyui_tabs_set_position()`, `hiyui_tabs_item_data()`, `hiyui_tabs_on_change()` |
-| TabsEx | `hiyui_tabs_ex_create()`, `hiyui_tabs_ex_set_items()`, `hiyui_tabs_ex_append()`, `hiyui_tabs_ex_remove()`, `hiyui_tabs_ex_set_active()`, `hiyui_tabs_ex_get_active()`; title, Pin, connection state, and business events in the [TabsEx C Reference](/en/bindings/c/tabs_ex.h) |
-| Pagination | `hiyui_pagination_create()`, `hiyui_pagination_set_current()`, `hiyui_pagination_get_current()`, `hiyui_pagination_get_total_pages()`, `hiyui_pagination_on_change()` |
-| Segmented | `hiyui_segmented_create()`, `hiyui_segmented_set_items()`, `hiyui_segmented_set_selected_index()`, `hiyui_segmented_get_selected_index()`, `hiyui_segmented_disable_item()`, `hiyui_segmented_item_data()`, `hiyui_segmented_on_change()` |
-
-The C notification parameters are `HIYUI_NOTIFY_NO` / `HIYUI_NOTIFY_YES`. Theme role functions of Tabs, Segmented, and Pagination are in `nav.h`; item text updates and translation bindings are in `<hiyui/c/i18n.h>`. Panel handles and event data in callbacks are borrowed objects and must not be used after the owning widget is destroyed.
-
-## Related pages
-
-- [Widget](/en/core/widget)
 - [Events](/en/core/event-system)
 - [Internationalization](/en/core/i18n)
 - [Theme](/en/styling/theme)
-- [Animation](/en/widgets/animation)
-- [Navigation Widgets C Reference](/en/bindings/c/nav.h)
-- [TabsEx C Reference](/en/bindings/c/tabs_ex.h)

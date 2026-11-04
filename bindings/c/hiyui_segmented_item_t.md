@@ -20,6 +20,12 @@ const char * text
 uint32_t icon_codepoint
 ```
 
+### selected_icon_codepoint
+
+```c
+uint32_t selected_icon_codepoint
+```
+
 ### disabled
 
 ```c

@@ -4,24 +4,27 @@ title: 动画
 
 # 动画
 
-HIY-UI 提供属性过渡、`Anim` 构建器和自绘逐帧动画三种入口。
+| 需求 | 使用 |
+| --- | --- |
+| 样式变化时平滑过渡 | 属性过渡 `transitionBg()`、`transitionAll()` |
+| 让某个数值随时间变化 | `Anim` |
+| 自绘画面逐帧刷新 | `CustomDraw` 的 `fps` |
+| 定时执行回调 | `Timer` |
 
 ## 属性过渡
 
-为按钮背景变化设置 180 毫秒的过渡。
+背景色在 180 毫秒内过渡到新颜色：
 
 ```cpp
 button.transitionBg(180);
 button.bg(0x3367D6);
 ```
 
-`transitionAll(duration)` 为支持的样式属性设置统一时长。主题 Token 中的动画开关和时长可参与组件默认过渡。
+`transitionAll(ms)` 为所有支持过渡的样式属性设置同一时长。
 
 ## Anim
 
-包含 `<hiyui/anim/anim.h>`，使用 `Anim(target, exec)` 对整数值插值。`exec` 的签名为 `void(void *, int32_t)`，接收目标地址和当前值，默认缓动为 `Ease::InOut`。
-
-以下代码中的 `value` 是 `int32_t` 类型的应用成员，生命周期覆盖整个动画。
+在一段时间内把整数从起始值变到结束值，每帧调用一次 `exec`。头文件 `<hiyui/anim/anim.h>`。
 
 ```cpp
 const auto apply = +[](void *target, int32_t v) {
@@ -30,54 +33,71 @@ const auto apply = +[](void *target, int32_t v) {
 Anim(&value, apply).values(0, 100).duration(200).start();
 ```
 
+`value` 是应用持有的 `int32_t`，须在动画期间保持有效。
+
 | 方法 | 返回 | 说明 |
 | --- | --- | --- |
-| `values(int32_t from, int32_t to)` | `Anim &` | 设置起止值 |
-| `duration(uint32_t ms)`、`delay(uint32_t ms)` | `Anim &` | 设置时长和开始前延迟，单位毫秒 |
-| `ease(Ease)` | `Anim &` | 设置缓动曲线 |
-| `playback(uint32_t ms)` | `Anim &` | 设置反向回放时长，`0` 不回放 |
-| `repeat(int32_t count)` | `Anim &` | 设置重复次数，`1` 为单次，`LV_ANIM_REPEAT_INFINITE` 为无限 |
-| `onFinished(AnimTargetCb)` | `Anim &` | 全部回放和重复自然结束后通知一次；停止或替换不调用 |
-| `onRemoved(AnimTargetCb)` | `Anim &` | 自然结束、停止或替换时通知一次 |
-| `start()` | `lv_anim_t *` | 启动动画，运行期由库管理，无需保存返回句柄 |
-| `Anim::running(target, exec = nullptr)` | `bool` | 包含延迟阶段；空回调匹配目标上的全部动画 |
-| `Anim::retarget(target, exec, to)` | `bool` | 更新终点并保留已用时间；无匹配动画返回 `false` |
-| `Anim::stop(target, exec)` | `void` | 停止匹配动画；空回调匹配该目标的全部动画 |
+| `Anim(target, exec)` | — | `exec` 签名为 `void(void *target, int32_t value)` |
+| `values(from, to)` | `Anim &` | 起止值 |
+| `duration(ms)` | `Anim &` | 时长，毫秒 |
+| `delay(ms)` | `Anim &` | 开始前等待，毫秒 |
+| `ease(Ease)` | `Anim &` | 缓动曲线，默认 `Ease::InOut` |
+| `playback(ms)` | `Anim &` | 结束后反向播放的时长；`0` 不反向 |
+| `repeat(count)` | `Anim &` | 播放次数；`1` 为一次，`LV_ANIM_REPEAT_INFINITE` 为无限 |
+| `onFinished(cb)` | `Anim &` | 正常播放完毕时调用一次；被停止或替换时不调用 |
+| `onRemoved(cb)` | `Anim &` | 动画结束时调用一次，无论正常结束、被停止还是被替换 |
+| `start()` | `lv_anim_t *` | 开始播放；不需要保存返回值 |
+| `Anim::running(target, exec = nullptr)` | `bool` | 是否正在播放，等待阶段也算 |
+| `Anim::retarget(target, exec, to)` | `bool` | 改变终点，从当前进度继续；没有匹配的动画时返回 `false` |
+| `Anim::stop(target, exec)` | `void` | 停止动画 |
 
-`AnimTargetCb` 的签名为 `void(void *)`，参数是创建动画时的目标。目标地址必须保持有效到动画移除；释放目标前调用 `Anim::stop()`，或在 `onRemoved()` 中回收目标资源。自然完成时先调用 `onFinished()`，再调用 `onRemoved()`。
+`exec` 传 `nullptr` 时，`running()` 和 `stop()` 匹配该目标上的所有动画。
 
-> `Anim` 本身不会根据主题开关跳过动画；调用方关闭动画时应直接设置最终值。
+`cb` 签名为 `void(void *target)`。正常结束时先调用 `onFinished`，再调用 `onRemoved`。
 
-## C 接口
+:::warning
+- 释放 `target` 前调用 `Anim::stop()`，或在 `onRemoved` 中释放。
+- `Anim` 不读取主题的动画开关。动画关闭时，由调用方直接设置最终值。
+:::
 
-包含 `<hiyui/c/anim.h>`，通过 `hiyui_anim_props_t` 配置动画。`exec_cb` 接收当前值；`finished_cb` 与 `removed_cb` 接收目标，设为 `NULL` 不通知。
+### 缓动
 
-| C++ 操作 | C 函数 |
+`Ease` 提供线性、多项式、正弦、指数、圆弧、反弹、回弹和弹性曲线。`AngleLerp` 和 `Impact` 只能通过 `Easing::at()` 计算；传给 `Anim` 时按线性处理。
+
+## 逐帧绘制
+
+`CustomDraw` 设置 `fps` 大于 `0` 后按帧率刷新：
+
+```cpp
+CustomDraw canvas({.fps = 60});
+```
+
+| 方法 | 说明 |
 | --- | --- |
-| `Anim(...).start()` | `hiyui_anim_start()` |
-| `Anim::running()` | `hiyui_anim_running()` |
-| `Anim::retarget()` | `hiyui_anim_retarget()` |
-| `Anim::stop(target, exec)` | `hiyui_anim_stop()`，`exec` 不可为空 |
-| `Anim::stop(target, nullptr)` | `hiyui_anim_stop_all()` |
+| `fps(int)` | 修改帧率；`0` 为静态绘制 |
+| `start()`、`stop()` | 开始、停止逐帧刷新 |
+| `Painter::tick(float dt)` | 每帧调用一次，`dt` 为距上一帧的秒数 |
 
-配置字段见 [动画 C 参考](/bindings/c/anim.h)。
+画面仍在 `paint()` 中绘制。详见 [自绘组件](/widgets/custom-drawing)。
 
-## 缓动
+## Timer
 
-`Ease` 提供线性、多次多项式、正弦、指数、圆弧、反弹、回弹和弹性曲线。`AngleLerp` 与 `Impact` 只支持 `Easing::at()` 求值，用作 LVGL 动画路径时按线性处理。
+在 UI 线程周期执行回调。头文件 `<hiyui/misc/timer.h>`。
 
-## 逐帧动画
-
-自绘动画由 `CustomDraw` 组件驱动。`CustomDrawProps::fps` 或 `fps(int)` 设置帧率，`start()` 和 `stop()` 控制启停。帧率大于 `0` 时，`Painter::tick(float dt)` 按帧率周期调用，`dt` 为两帧间隔秒数；画面仍在 `paint()` 中提交。
-
-## 周期回调
-
-包含 `<hiyui/misc/timer.h>` 后，`Timer` 可在 UI 线程执行周期回调。定时器由应用或组件持有，允许移动，不允许复制。
+```cpp
+Timer timer;
+timer.start(1000, [] { refreshClock(); });
+```
 
 | 方法 | 返回 | 说明 |
 | --- | --- | --- |
-| `start(uint32_t periodMs, callback)` | `void` | 替换现有周期回调，单位毫秒；`0` 等同 `stop()` |
-| `stop()` | `void` | 取消回调，重复调用无操作 |
-| `active()` | `bool` | 当前是否持有已创建的定时器 |
+| `start(periodMs, callback)` | `void` | 开始或替换回调；`0` 等同 `stop()` |
+| `stop()` | `void` | 停止；重复调用无效果 |
+| `active()` | `bool` | 是否在运行 |
 
-析构自动停止定时器，回调中允许停止或销毁自身。C 的周期回调使用 `<hiyui/c/misc.h>` 中的 `hiyui_timer_create()`，由调用方调用 `hiyui_timer_destroy()` 释放句柄。
+`Timer` 析构时自动停止，可移动，不可复制。回调里可以停止或销毁这个 `Timer`。
+
+## 相关页面
+
+- [过渡](/styling/transition)
+- [自绘组件](/widgets/custom-drawing)

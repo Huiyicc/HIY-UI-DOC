@@ -8,6 +8,12 @@ title: "types.h"
 
 基础类型定义：导出宏、不透明句柄、回调类型、枚举、哨兵值
 
+## 宏定义
+
+### HIYUI_RADIUS_CIRCLE
+
+圆形圆角，半径为短边的一半。
+
 ## 枚举
 
 ### hiyui_notify_t

@@ -4,50 +4,46 @@ title: Style Transitions
 
 # Style Transitions
 
-A style transition animates property changes during a state switch (such as hover or press) instead of applying them instantly.
-
-The `Style.transition` field is the simplest entry point, in milliseconds. After it is set, state switches automatically animate background, border, and text colors and overall opacity; `0` means no animation.
+State transitions like hover and press animate color and opacity changes instead of applying instantly.
 
 ```cpp
-Style style{
-    .transition = 180,
-};
-
-button.style(style);
+button.style({.transition = 180});   // milliseconds
 ```
+
+`transition` applies to background, border, text color, and overall opacity. `0` disables transition.
 
 ## Custom transitions
 
-To specify the property scope, delay, or easing, describe the transition with `TransitionCfg` and obtain the LVGL descriptor through `acquireTransition()`.
+Specify property scope, delay, or easing with `acquireTransition()`:
 
 ```cpp
 auto *transition = acquireTransition({
     .props = TransitionProps::All,
     .duration = 180,
-    .delay = 0,
     .ease = Ease::InOut,
 });
 ```
 
-### TransitionCfg fields
-
-| Field | Type | Default | Description |
+| `TransitionCfg` Field | Type | Default | Description |
 | --- | --- | --- | --- |
-| `props` | `TransitionProps` | `TransitionProps::All` | Property set participating in the transition |
-| `duration` | `uint32_t` | `0` | Duration in milliseconds; `0` uses the theme `AnimDuration` |
+| `props` | `TransitionProps` | `All` | Which properties participate in transition |
+| `duration` | `uint32_t` | `0` | Duration in milliseconds; `0` uses theme `AnimDuration` |
 | `delay` | `uint32_t` | `0` | Delay in milliseconds |
-| `ease` | `Ease` | `Ease::InOut` | Easing algorithm |
+| `ease` | `Ease` | `InOut` | Easing curve |
 
-## Property groups
-
-| Value | Property scope |
+| `TransitionProps` Value | Participating properties |
 | --- | --- |
-| `BgColor` | Background color and background opacity |
+| `BgColor` | Background color and opacity |
 | `All` | Background, border, text color, and overall opacity |
 | `Indicator` | Indicator background and border |
-| `Scrollbar` | Scrollbar opacity, size, and offset |
+| `Scrollbar` | Scrollbar opacity, size, and position |
 | `Knob` | Knob padding and shadow |
 
-## Lifetime
+- Same configuration returns same pointer, valid until process exit, no need to release.
+- Returns `nullptr` when global animation is off.
+- `clearTransitionPool()` empties all created transitions, useful for testing and hot reload.
 
-Configurations with identical values (property group, duration, delay, easing) share the same descriptor, and the returned pointer stays valid until process exit. When global animation is off, `acquireTransition()` returns `nullptr`. Test or hot-reload environments can call `clearTransitionPool()` to empty the descriptor pool.
+## Related Pages
+
+- [Style](/en/styling/style)
+- [Animation](/en/widgets/animation)

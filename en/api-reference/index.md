@@ -18,6 +18,9 @@ These pages are generated from source code comments.
 ## Core
 
 - [Application](core/application)
+- [BoxEdges](core/boxedges)
+- [BoxLayout](core/boxlayout)
+- [BoxLength](core/boxlength)
 - [InputCapabilities](core/inputcapabilities)
 - [LanguagePackResult](core/languagepackresult)
 - [LayoutBreakpoints](core/layoutbreakpoints)
@@ -87,6 +90,19 @@ These pages are generated from source code comments.
 - [KeyPreview](event/keypreview)
 - [ScopedEventHandle](event/scopedeventhandle)
 - [detail::EventConnectionState](event/detail_eventconnectionstate)
+
+## html
+
+- [HtmlAttribute](html/htmlattribute)
+- [HtmlComponentResult](html/htmlcomponentresult)
+- [HtmlDiagnostic](html/htmldiagnostic)
+- [HtmlElementView](html/htmlelementview)
+- [HtmlLayout](html/htmllayout)
+- [HtmlLoadOptions](html/htmlloadoptions)
+- [HtmlProfile](html/htmlprofile)
+- [HtmlResourceRequest](html/htmlresourcerequest)
+- [HtmlResources](html/htmlresources)
+- [HtmlTagMapping](html/htmltagmapping)
 
 ## icon
 
@@ -176,6 +192,7 @@ These pages are generated from source code comments.
 - [Overlay](style/overlay)
 - [Shadow](style/shadow)
 - [Style](style/style)
+- [StyleOverride](style/styleoverride)
 - [StyleSet](style/styleset)
 - [TextFontSource](style/textfontsource)
 - [Theme](style/theme)
@@ -290,6 +307,10 @@ These pages are generated from source code comments.
 - [LineChart::SeriesInfo](widget/linechart_seriesinfo)
 - [LineChartProps](widget/linechartprops)
 - [List](widget/list)
+- [ListBlock](widget/listblock)
+- [ListBlockItem](widget/listblockitem)
+- [ListBlockItemProps](widget/listblockitemprops)
+- [ListBlockProps](widget/listblockprops)
 - [ListDataItem](widget/listdataitem)
 - [ListDetail](widget/listdetail)
 - [ListDetailContent](widget/listdetailcontent)
@@ -353,6 +374,13 @@ These pages are generated from source code comments.
 - [RichInput](widget/richinput)
 - [RichInputProps](widget/richinputprops)
 - [RichNode](widget/richnode)
+- [RichText](widget/richtext)
+- [RichTextContent](widget/richtextcontent)
+- [RichTextFragment](widget/richtextfragment)
+- [RichTextProps](widget/richtextprops)
+- [RichTextRun](widget/richtextrun)
+- [RichTextSpan](widget/richtextspan)
+- [RichTextStyle](widget/richtextstyle)
 - [Segmented](widget/segmented)
 - [SegmentedItem](widget/segmenteditem)
 - [SegmentedProps](widget/segmentedprops)
@@ -475,7 +503,9 @@ These pages are generated from source code comments.
 - [detail::PropertyCallback&lt; R(Args...)&gt;::Callable](widget/detail_propertycallback_r(args...)_callable)
 - [detail::PropertyCallback&lt; R(Args...)&gt;::Model](widget/detail_propertycallback_r(args...)_model)
 - [detail::StateBindingRecord](widget/detail_statebindingrecord)
+- [detail::StateInputHook](widget/detail_stateinputhook)
 - [detail::StatePropertyBinding](widget/detail_statepropertybinding)
+- [detail::StateSlotBinding](widget/detail_stateslotbinding)
 - [detail::StateTextConverter](widget/detail_statetextconverter)
 - [detail::TableCellEditPayload](widget/detail_tablecelleditpayload)
 - [detail::TableSortPayload](widget/detail_tablesortpayload)

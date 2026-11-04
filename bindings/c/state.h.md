@@ -23,6 +23,8 @@ title: "state.h"
 | `HIYUI_STATE_CYCLE` |  |
 | `HIYUI_STATE_OUT_OF_MEMORY` |  |
 | `HIYUI_STATE_CALLBACK_FAILED` |  |
+| `HIYUI_STATE_CONVERT_FAILED` |  |
+| `HIYUI_STATE_APPLY_FAILED` |  |
 
 ### hiyui_binding_phase_t
 
@@ -182,7 +184,7 @@ HIYUI_API hiyui_state_status_t HIYUI_CALL hiyui_state_set_string(hiyui_state_t *
 HIYUI_API hiyui_state_sub_t *HIYUI_CALL hiyui_state_watch_int(hiyui_state_t *state, hiyui_state_int_fn fn, void *user_data, hiyui_destroy_fn destroy)
 ```
 
-建立订阅时不调用回调；句柄类型不符或创建失败返回 NULL，destroy 恰好调用一次。
+建立订阅时不调用回调；句柄类型不符、fn 为 NULL 或创建失败返回 NULL，destroy 恰好调用一次。
 
 ### hiyui_state_watch_bool
 
@@ -230,7 +232,7 @@ HIYUI_API hiyui_binding_error_t HIYUI_CALL hiyui_binding_error(hiyui_binding_t *
 HIYUI_API hiyui_state_status_t HIYUI_CALL hiyui_label_bind_state_text(hiyui_widget_t *label, hiyui_state_t *state, hiyui_binding_t **handle)
 ```
 
-只绑定已挂载的对应类型组件；handle 出参非空且已指向绑定时返回 InvalidArgument。
+只绑定已挂载的对应类型组件；handle 出参非空且已指向绑定时返回 InvalidArgument，转换器抛出返回 ConvertFailed，组件应用失败返回 ApplyFailed。
 
 ### hiyui_label_bind_state_text_convert
 

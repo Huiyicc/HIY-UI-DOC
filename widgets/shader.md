@@ -4,11 +4,9 @@ title: 着色器
 
 # 着色器
 
-`ShaderSurface` 承载片段着色器，按固定帧率推进时间，把离屏渲染结果贴到组件区域。库提供 CPU 软件渲染与 GPU 硬件加速两条路径，实际走向由编译选项与运行时条件决定。
-
 ## ShaderSurface
 
-绑定一个片段着色器，每帧推进时间、重绘离屏缓冲并贴到对象区域。未绑定着色器时不绘制。
+用片段着色器逐帧生成画面。有 GPU 时在 GPU 运行 GLSL，没有时运行 C++ 实现。
 
 ### 最小示例
 
@@ -17,62 +15,101 @@ ShaderSurface surface({.width = 240, .height = 240, .fps = 60});
 surface.init(parent).source(kFrag);
 ```
 
-`kFrag` 为 GLSL 片段着色器源码字符串，生命周期由调用方保有。
+`kFrag` 是 GLSL 源码字符串，须在组件使用期间保持有效。
 
 ### Props 参数表
 
 | 字段 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
-| `width` | `int` | [`HIYUI_AUTO`](/core/constants) | 宽度，自动值由布局决定 |
-| `height` | `int` | [`HIYUI_AUTO`](/core/constants) | 高度，自动值由布局决定 |
-| `scale` | `float` | `1.0` | 离屏分辨率比例，小于 1 时降采样 |
-| `fps` | `int` | `60` | 时间驱动帧率 |
-| `running` | `bool` | `true` | 初始是否自动驱动时间 |
+| `width` | `int` | `HIYUI_AUTO` | 宽度；`HIYUI_AUTO` 由布局决定 |
+| `height` | `int` | `HIYUI_AUTO` | 高度；`HIYUI_AUTO` 由布局决定 |
+| `scale` | `float` | `1.0` | 渲染分辨率比例；小于 `1` 时降低分辨率再放大 |
+| `fps` | `int` | `60` | 帧率 |
+| `running` | `bool` | `true` | 创建后是否立即播放 |
+
+哨兵值见 [常量与哨兵值](/core/constants)。
 
 ### 运行时方法表
 
 | 方法 | 返回 | 说明 |
 | --- | --- | --- |
-| `source(const char *glsl)` | `ShaderSurface &` | 绑定 GLSL 源码，`nullptr` 清除着色器 |
-| `shader(std::unique_ptr<FragmentShader>)` | `ShaderSurface &` | 绑定片段着色器，所有权转移至组件 |
-| `start()` / `stop()` | `ShaderSurface &` | 启动或停止时间驱动 |
-| `running(bool on)` | `ShaderSurface &` | `true` 启动，`false` 停止 |
+| `source(const char *glsl)` | `ShaderSurface &` | 设置 GLSL 源码，替换原着色器；`nullptr` 清除 |
+| `shader(std::unique_ptr<FragmentShader>)` | `ShaderSurface &` | 设置 C++ 着色器，组件接管所有权 |
+| `start()`、`stop()` | `ShaderSurface &` | 开始、停止播放 |
+| `running(bool on)` | `ShaderSurface &` | `true` 开始，`false` 停止 |
+
+没有设置着色器时不绘制。
+
+## GLSL 写法
+
+不写 `#version`，库按平台自动补上。写了 `#version` 时原样使用。
+
+| 名称 | 类型 | 说明 |
+| --- | --- | --- |
+| `uResolution` | `vec2` | 画面尺寸，像素 |
+| `uTime` | `float` | 累计时间，秒 |
+| `uMouse` | `vec2` | 鼠标位置，像素；未交互时为 `0` |
+| `fragColor` | `out vec4` | 输出颜色 |
+
+```glsl
+uniform vec2 uResolution;
+uniform float uTime;
+out vec4 fragColor;
+
+void main() {
+  vec2 uv = gl_FragCoord.xy / uResolution;
+  fragColor = vec4(uv, 0.5 + 0.5 * sin(uTime), 1.0);
+}
+```
 
 ## FragmentShader
 
-CPU 软件着色器基类。派生类实现 `render()`，按 LVGL `ARGB8888` 字节序（B, G, R, A）逐像素写入缓冲。
+用 C++ 实现着色器，没有 GPU 时也能显示。
 
 ```cpp
 class MyShader : public FragmentShader {
-  void render(uint8_t *rgba, int w, int h, const ShaderUniforms &u) override;
+  void render(uint8_t *pixels, int w, int h, const ShaderUniforms &u) override;
   std::unique_ptr<FragmentShader> clone() const override;
+  const char *fragmentSource() const override { return kFrag; }   // 可选
 };
 ```
 
-`render()` 与 `clone()` 为纯虚。`ShaderUniforms` 携带缓冲尺寸（`resolutionW`、`resolutionH`，像素）、累计时间（`time`，秒）和鼠标位置（`mouseX`、`mouseY`，像素，0 表示未交互）。
+| 方法 | 说明 |
+| --- | --- |
+| `render(pixels, w, h, u)` | 必须实现。逐像素写入缓冲，每像素 4 字节，顺序为 B、G、R、A |
+| `clone()` | 必须实现。返回一份副本 |
+| `fragmentSource()` | 可选。返回 GLSL 源码后，有 GPU 时运行 GLSL，否则调用 `render()` |
 
-重写 `fragmentSource()` 返回 GLSL 源码后，GPU 后端可用时在 GPU 执行同一份着色逻辑，不可用时回退 `render()`。
+| `ShaderUniforms` 字段 | 说明 |
+| --- | --- |
+| `resolutionW`、`resolutionH` | 缓冲尺寸，像素 |
+| `time` | 累计时间，秒 |
+| `mouseX`、`mouseY` | 鼠标位置，像素；未交互时为 `0` |
 
-## GlslShader
+`source(glsl)` 内部使用 `GlslShader`，它只有 GLSL，没有 C++ 实现。
 
-仅持有 GLSL 源码的片段着色器，`source(glsl)` 内部绑定此类型。GPU 后端可用时执行其 GLSL；无 GPU 时 `render()` 清空缓冲。
+## 什么时候用 GPU
 
-## GPU 路径与软件路径
-
-GPU 后端由编译宏 `HIYUI_GPU_SHADER` 控制：SDL 后端启用（Android 需 OPENGLES 渲染），Emscripten 在 WEBGL 渲染下启用，其余编译配置不启用。宏启用且 GL 上下文可用时，GLSL 在 GPU 执行；否则执行 CPU 路径。
-
-| 绑定方式 | GPU 可用 | GPU 不可用 |
+| 设置方式 | 有 GPU | 没有 GPU |
 | --- | --- | --- |
-| `source(glsl)` | GPU 执行 GLSL | 清空缓冲 |
-| `shader(...)` 且重写 `fragmentSource` | GPU 执行 GLSL | 调用 `render()` |
-| `shader(...)` 未重写 `fragmentSource` | 调用 `render()` | 调用 `render()` |
+| `source(glsl)` | 运行 GLSL | 不显示内容 |
+| `shader(...)`，实现了 `fragmentSource()` | 运行 GLSL | 调用 `render()` |
+| `shader(...)`，没有 `fragmentSource()` | 调用 `render()` | 调用 `render()` |
 
-GLSL 源码写版本无关 body（不写 `#version`），库按后端注入版本头：桌面 `#version 330 core`，GLES `#version 300 es` 加 precision 声明，旧上下文为 `#version 100`；源码已含 `#version` 时原样使用。可用的 uniform 为 `uResolution`(vec2)、`uTime`(float)、`uMouse`(vec2)，片元输出为 `out vec4 fragColor`。
+| 平台 | GPU 可用条件 |
+| --- | --- |
+| 桌面 SDL | 默认可用 |
+| Android | 渲染后端为 `OPENGLES` |
+| 浏览器 | 渲染后端为 `WEBGL` |
+| 其他 | 不可用 |
+
+:::warning
+`source(glsl)` 在没有 GPU 的环境中不显示内容。需要所有平台都能显示时，继承 `FragmentShader` 并实现 `render()`。
+:::
 
 完整签名见 [ShaderSurface](/api-reference/shader/shadersurface) 与 [FragmentShader](/api-reference/shader/fragmentshader)。
 
-## 注意事项
+## 相关页面
 
-:::warning
-`source(glsl)` 不提供 CPU 实现，无 GPU 环境下组件区域为空。需要全平台可见时，使用 `FragmentShader` 子类并实现 `render()`。
-:::
+- [自绘组件](/widgets/custom-drawing)
+- [编译参数 · 渲染后端](/build/options#渲染后端)

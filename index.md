@@ -4,18 +4,24 @@ title: Hiy-UI
 
 # Hiy-UI
 
-Hiy-UI 是基于 LVGL 9 的 C++20 UI 库。公开接口覆盖组件、布局、样式、主题、窗口和平台适配。
+基于 LVGL 9 的 C++20 UI 库，一份代码运行在桌面、Android、浏览器和 Linux 小屏设备上。
 
-## 阅读顺序
+```cpp
+VBox{.padding = 16, .gap = 8}(
+  Label({.text = "Hiy-UI"}),
+  Button({.text = "确定"}).onClick([] { save(); })
+);
+```
 
-1. [概览](/guide/introduction)。适用范围与目录结构。
-2. [快速开始](/guide/quick-start)。构建并运行最小应用。
-3. [Application](/core/application)。应用入口和窗口创建。
-4. [组件语法](/core/syntax-design)。Props、容器挂载和链式方法。
-5. [布局组件](/widgets/layout)。Box、VBox、HBox、FlowBox 和 Spacer。
+## 从这里开始
 
-完成快速开始后，按任务查阅组件、样式或窗口章节。接口签名、默认值和成员列表见 [API 参考](/api-reference/)。
+1. [概览](/guide/introduction)：基本概念和支持平台
+2. [快速开始](/guide/quick-start)：运行第一个窗口
+3. [组件语法](/core/syntax-design)：`{}`、`()`、`.method()` 三种写法
+4. [布局](/widgets/layout)：排列组件
 
-## 示例程序
+之后按需要查看组件、样式、窗口等章节。完整接口见 [API 参考](/api-reference/)。
 
-组件图库入口为 `test/demo/component_gallery/main.cpp`，每个组件页面位于同目录的 `pages` 子目录。
+## 组件画廊
+
+`test/demo/component_gallery/` 展示全部组件，每个组件一页，源码在 `pages/` 下。构建方式见 [快速开始](/guide/quick-start#运行组件画廊)。

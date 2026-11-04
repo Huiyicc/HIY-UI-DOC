@@ -62,7 +62,15 @@ Icon & iconSize(uint32_t sz) &
 Icon & iconStyle(const FontIconStyle &s) &
 ```
 
-设置 Variable Font 轴参数
+设置 Variable Font 轴参数，参与流变过渡
+
+### animated
+
+```cpp
+Icon & animated(bool enabled) &
+```
+
+设置码点与样式轴切换是否使用流变过渡，流变中关闭时立即到达目标位图
 
 ### color
 

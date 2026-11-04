@@ -64,6 +64,54 @@ uint8_t recolor_opa
 int tiled
 ```
 
+### width
+
+```c
+hiyui_box_length_t width
+```
+
+### height
+
+```c
+hiyui_box_length_t height
+```
+
+### position_x
+
+```c
+hiyui_box_length_t position_x
+```
+
+### position_y
+
+```c
+hiyui_box_length_t position_y
+```
+
+### repeat
+
+```c
+hiyui_bg_image_repeat_t repeat
+```
+
+### origin
+
+```c
+hiyui_bg_image_origin_t origin
+```
+
+### logical_size
+
+```c
+hiyui_bool_t logical_size
+```
+
+### clear
+
+```c
+hiyui_bool_t clear
+```
+
 ### bg_image
 
 ```c
@@ -75,6 +123,20 @@ struct hiyui_style_spec_t::@151311204022323304361307015371213365067116341024 bg_
 ```c
 hiyui_gradient_t gradient
 ```
+
+### layers
+
+```c
+hiyui_gradient_t layers
+```
+
+### layer_count
+
+```c
+int layer_count
+```
+
+-1 不覆盖，0 清除，1 至 4 指定层数。
 
 ### bg_fill
 
@@ -99,6 +161,14 @@ hiyui_rgba_t tint
 ```c
 uint8_t tint_opacity
 ```
+
+### sample_behind
+
+```c
+hiyui_bool_t sample_behind
+```
+
+TRUE 采样下方内容并保留组件背景；默认 FALSE 模糊显式背景，无显式背景时采样下方内容。
 
 ### backdrop
 
@@ -160,6 +230,12 @@ int transition_ms
 int width
 ```
 
+### sides
+
+```c
+hiyui_border_side_t sides
+```
+
 ### border
 
 ```c
@@ -196,8 +272,28 @@ uint8_t sides
 hiyui_shadow_placement_t placement
 ```
 
+### spread
+
+```c
+int spread
+```
+
 ### shadow
 
 ```c
 struct hiyui_style_spec_t::@201160202205052122023223367377244137116266370276 shadow
 ```
+
+### font_style
+
+```c
+hiyui_font_style_t font_style
+```
+
+### line_height_px
+
+```c
+float line_height_px
+```
+
+绝对逻辑行高，有限值 0 至 1000000；负值不设置，0 恢复字体行高，同时设置非负 line_height 时使用倍率行高。

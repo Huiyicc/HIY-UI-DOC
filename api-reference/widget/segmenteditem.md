@@ -36,6 +36,14 @@ uint32_t iconCodepoint
 
 图标码点
 
+### selectedIconCodepoint
+
+```cpp
+uint32_t selectedIconCodepoint
+```
+
+选中态图标码点，0 = 沿用 iconCodepoint，选中切换走流变过渡
+
 ### iconSrc
 
 ```cpp

@@ -23,6 +23,8 @@ C interface for reactive state, subscriptions and widget bindings
 | `HIYUI_STATE_CYCLE` |  |
 | `HIYUI_STATE_OUT_OF_MEMORY` |  |
 | `HIYUI_STATE_CALLBACK_FAILED` |  |
+| `HIYUI_STATE_CONVERT_FAILED` |  |
+| `HIYUI_STATE_APPLY_FAILED` |  |
 
 ### hiyui_binding_phase_t
 
@@ -182,7 +184,7 @@ HIYUI_API hiyui_state_status_t HIYUI_CALL hiyui_state_set_string(hiyui_state_t *
 HIYUI_API hiyui_state_sub_t *HIYUI_CALL hiyui_state_watch_int(hiyui_state_t *state, hiyui_state_int_fn fn, void *user_data, hiyui_destroy_fn destroy)
 ```
 
-The callback is not invoked on registration; returns NULL on a handle type mismatch or creation failure and destroy is called exactly once.
+The callback is not invoked on registration; returns NULL on a handle type mismatch, NULL fn or creation failure, and destroy is called exactly once.
 
 ### hiyui_state_watch_bool
 
@@ -230,7 +232,7 @@ HIYUI_API hiyui_binding_error_t HIYUI_CALL hiyui_binding_error(hiyui_binding_t *
 HIYUI_API hiyui_state_status_t HIYUI_CALL hiyui_label_bind_state_text(hiyui_widget_t *label, hiyui_state_t *state, hiyui_binding_t **handle)
 ```
 
-Binds only mounted widgets of the matching type; returns InvalidArgument when handle is non-NULL and already targets a binding.
+Binds only mounted widgets of the matching type; returns InvalidArgument when handle is non-NULL and already targets a binding, ConvertFailed when a converter throws and ApplyFailed when applying to the widget fails.
 
 ### hiyui_label_bind_state_text_convert
 

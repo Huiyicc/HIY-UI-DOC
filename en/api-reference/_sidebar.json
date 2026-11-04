@@ -29,6 +29,18 @@
         "link": "/en/api-reference/core/application"
       },
       {
+        "text": "BoxEdges",
+        "link": "/en/api-reference/core/boxedges"
+      },
+      {
+        "text": "BoxLayout",
+        "link": "/en/api-reference/core/boxlayout"
+      },
+      {
+        "text": "BoxLength",
+        "link": "/en/api-reference/core/boxlength"
+      },
+      {
         "text": "InputCapabilities",
         "link": "/en/api-reference/core/inputcapabilities"
       },
@@ -282,6 +294,51 @@
       {
         "text": "detail::EventConnectionState",
         "link": "/en/api-reference/event/detail_eventconnectionstate"
+      }
+    ]
+  },
+  {
+    "text": "html",
+    "items": [
+      {
+        "text": "HtmlAttribute",
+        "link": "/en/api-reference/html/htmlattribute"
+      },
+      {
+        "text": "HtmlComponentResult",
+        "link": "/en/api-reference/html/htmlcomponentresult"
+      },
+      {
+        "text": "HtmlDiagnostic",
+        "link": "/en/api-reference/html/htmldiagnostic"
+      },
+      {
+        "text": "HtmlElementView",
+        "link": "/en/api-reference/html/htmlelementview"
+      },
+      {
+        "text": "HtmlLayout",
+        "link": "/en/api-reference/html/htmllayout"
+      },
+      {
+        "text": "HtmlLoadOptions",
+        "link": "/en/api-reference/html/htmlloadoptions"
+      },
+      {
+        "text": "HtmlProfile",
+        "link": "/en/api-reference/html/htmlprofile"
+      },
+      {
+        "text": "HtmlResourceRequest",
+        "link": "/en/api-reference/html/htmlresourcerequest"
+      },
+      {
+        "text": "HtmlResources",
+        "link": "/en/api-reference/html/htmlresources"
+      },
+      {
+        "text": "HtmlTagMapping",
+        "link": "/en/api-reference/html/htmltagmapping"
       }
     ]
   },
@@ -596,6 +653,10 @@
       {
         "text": "Style",
         "link": "/en/api-reference/style/style"
+      },
+      {
+        "text": "StyleOverride",
+        "link": "/en/api-reference/style/styleoverride"
       },
       {
         "text": "StyleSet",
@@ -1040,6 +1101,22 @@
         "link": "/en/api-reference/widget/list"
       },
       {
+        "text": "ListBlock",
+        "link": "/en/api-reference/widget/listblock"
+      },
+      {
+        "text": "ListBlockItem",
+        "link": "/en/api-reference/widget/listblockitem"
+      },
+      {
+        "text": "ListBlockItemProps",
+        "link": "/en/api-reference/widget/listblockitemprops"
+      },
+      {
+        "text": "ListBlockProps",
+        "link": "/en/api-reference/widget/listblockprops"
+      },
+      {
         "text": "ListDataItem",
         "link": "/en/api-reference/widget/listdataitem"
       },
@@ -1290,6 +1367,34 @@
       {
         "text": "RichNode",
         "link": "/en/api-reference/widget/richnode"
+      },
+      {
+        "text": "RichText",
+        "link": "/en/api-reference/widget/richtext"
+      },
+      {
+        "text": "RichTextContent",
+        "link": "/en/api-reference/widget/richtextcontent"
+      },
+      {
+        "text": "RichTextFragment",
+        "link": "/en/api-reference/widget/richtextfragment"
+      },
+      {
+        "text": "RichTextProps",
+        "link": "/en/api-reference/widget/richtextprops"
+      },
+      {
+        "text": "RichTextRun",
+        "link": "/en/api-reference/widget/richtextrun"
+      },
+      {
+        "text": "RichTextSpan",
+        "link": "/en/api-reference/widget/richtextspan"
+      },
+      {
+        "text": "RichTextStyle",
+        "link": "/en/api-reference/widget/richtextstyle"
       },
       {
         "text": "Segmented",
@@ -1780,8 +1885,16 @@
         "link": "/en/api-reference/widget/detail_statebindingrecord"
       },
       {
+        "text": "detail::StateInputHook",
+        "link": "/en/api-reference/widget/detail_stateinputhook"
+      },
+      {
         "text": "detail::StatePropertyBinding",
         "link": "/en/api-reference/widget/detail_statepropertybinding"
+      },
+      {
+        "text": "detail::StateSlotBinding",
+        "link": "/en/api-reference/widget/detail_stateslotbinding"
       },
       {
         "text": "detail::StateTextConverter",

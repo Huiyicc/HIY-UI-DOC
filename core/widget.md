@@ -4,183 +4,136 @@ title: Widget
 
 # Widget
 
-`Widget` 是所有组件的基类，提供生命周期、布局、样式、事件和查询接口。
+所有组件的基类。下面的方法每个组件都能用。
+
+```cpp
+Label label({.text = "状态"});
+label.init(parent)
+  .fillWidth()
+  .textColor(ThemeRole::TextSecondary)
+  .tooltip("当前连接状态");
+```
 
 ## 生命周期
 
-组件通过 `init()` 挂载到父组件，子组件由父级管理。包装器析构不删除组件；`release()` 解除包装器绑定，不改变父子关系。`destroy()` 立即使自身及子树的引用失效，实际释放在 UI 主循环中完成。
+| 方法 | 返回 | 说明 |
+| --- | --- | --- |
+| `init(parent)` | 组件本身 | 在 `parent` 下创建组件 |
+| `destroy()` | `void` | 删除组件及其子组件，引用立即失效；可在自身回调中调用，重复调用无效果 |
+| `release()` | `lv_obj_t *` | 解除 C++ 变量与组件的关联，组件保留在界面上 |
+| `clean()` | 组件本身 | 删除全部子组件，保留自身 |
+| `raw()` | `lv_obj_t *` | 底层对象；未挂载或已销毁时返回 `nullptr` |
 
-配置类链式方法（样式、尺寸、布局、事件、引用与提示）支持挂载前调用，挂载时按调用顺序应用；同一字段的 Props 先应用，挂载前的链式调用后应用，后应用者覆盖先应用者。动作类方法要求组件已挂载：`focus()`、`clean()`、`redraw()`、`moveToIndex()`、`scrollToX()/scrollToY()` 等在调试构建断言，发布构建无操作；`scrollByPx()`、`scrollToXPx()/scrollToYPx()`、`stopScroll()`、`scrollIntoView()` 和 `sendEvent()` 在未挂载或失效时静默无操作。查询类方法在未挂载时返回零值、空字符串或 `false`。
+C++ 变量析构不会删除组件，组件由父组件管理。
 
-创建并设置标签的主题文字色。
+### 挂载前能调用哪些方法
 
-```cpp
-Label label({.text = "Status"});
-label.init(parent);
-label.textColor(ThemeRole::TextSecondary);
-```
+| 类别 | 例子 | 未挂载时 |
+| --- | --- | --- |
+| 配置 | 样式、尺寸、布局、事件、引用、提示 | 先保存，挂载时按调用顺序生效 |
+| 动作 | `focus()`、`clean()`、`redraw()`、`moveToIndex()`、`scrollToX()`、`scrollToY()` | Debug 构建触发断言，Release 构建无效果 |
+| 动作 | `scrollByPx()`、`scrollToXPx()`、`scrollToYPx()`、`stopScroll()`、`scrollIntoView()`、`sendEvent()` | 无效果 |
+| 查询 | `width()`、`textContent()`、`isVisible()` 等 | 返回 `0`、空字符串或 `false` |
 
-大多数组件同时提供 `init(lv_obj_t*)` 和 `init(Widget&)`。
+同一属性在 Props 和挂载前链式方法中都设置时，链式方法生效。
 
-## 基础节点
+## 尺寸与位置
 
-`initPrimitive(parent, kind)` 创建不附加组件主题的节点，可用于组合自定义组件。父组件必须有效，同一包装器只能初始化一次。
-
-| `PrimitiveKind` 值 | 说明 |
-| --- | --- |
-| `Object` | 普通节点，也是默认值 |
-| `Text` | 文本节点，可调用 `textContent()` 和 `textOverflow()` |
-| `Pressable` | 可按压节点 |
-
-以下代码创建带文字的可按压节点，并应用按钮主题。
-
-```cpp
-Widget control;
-control.initPrimitive(parent, PrimitiveKind::Pressable);
-control.themeStyle(WidgetType::Button).keyFocus();
-Widget caption;
-caption.initPrimitive(control, PrimitiveKind::Text);
-caption.textContent("保存").center().clickable(false).eventBubble();
-```
+非 `Px` 方法使用逻辑像素，随 DPI 缩放；`Px` 方法使用物理像素。
 
 | 方法 | 返回 | 说明 |
 | --- | --- | --- |
-| `textContent(const char *)` | `Widget &` | 设置文本节点内容；`nullptr` 刷新当前文本，非文本节点无操作 |
-| `textContent()` | `std::string` | 文本副本；非文本节点或失效对象返回空串 |
-| `textOverflow(TextOverflow)` | `Widget &` | `Wrap` 换行，`Ellipsis` 单行省略，`Dots` 保留当前高度 |
-| `bindText(const LocalizedText &, setter)` | `Widget &` | 复制翻译描述；更新时调用 `setter(Widget &, const char *)`，重复绑定替换 |
-| `clearTextBinding()` | `Widget &` | 解除翻译绑定并保留当前文字 |
-| `parent()`、`childAt(int)`、`screen()` | `Ref<Widget>` | 获取非拥有引用；不存在、越界或失效时返回空引用 |
-| `topLayer()` | `Ref<Widget>` | 所属显示器的顶层节点，借用至显示器销毁；失效对象返回空引用 |
-| `reparent(const Widget &)` | `Widget &` | 改挂父级；失效对象或祖先循环无操作 |
-| `contains(const Widget &)` | `bool` | 是否包含指定组件，包括自身；失效对象返回 `false` |
-| `isHidden()`、`isVisible()` | `bool` | 分别查询自身隐藏标志和包含祖先的实际可见性；失效对象返回 `false` |
-| `floating(bool)`、`eventBubble(bool)` | `Widget &` | 分别设置是否脱离父级布局和是否向父级传播事件 |
+| `size(w, h)`、`width(w)`、`height(h)` | 组件本身 | 设置尺寸；`HIYUI_AUTO` 按内容计算 |
+| `fill()`、`fillWidth()`、`fillHeight()` | 组件本身 | 填满父组件内容区 |
+| `flex(grow)` | 组件本身 | 按比例分配父容器剩余空间；`0` 不参与 |
+| `minimumSize(w, h)` | 组件本身 | 最小尺寸；`0` 不限制 |
+| `maxWidth(w)`、`maxHeight(h)` | 组件本身 | 最大尺寸；`HIYUI_AUTO` 取消限制，`0` 表示上限为零，其他负值无效果 |
+| `pos(x, y)`、`x(x)`、`y(y)` | 组件本身 | 相对父组件的坐标 |
+| `align(anchor, x, y)` | 组件本身 | 按锚点对齐父组件，可加偏移 |
+| `center()` | 组件本身 | 在父组件中居中 |
+| `hidden(bool)` | 组件本身 | 隐藏或显示；隐藏的组件保留状态 |
+| `enabled(bool)` | 组件本身 | 启用或禁用交互 |
+| `flow(FlexFlow)`、`gap(int)` | 组件本身 | 子组件排列方向和间距 |
+| `zoom(factor)` | 组件本身 | 按 `0.1`–`4` 倍缩放显示和点击区域，不改变布局尺寸 |
+| `sizePx()`、`widthPx()`、`heightPx()`、`minimumSizePx()`、`maxWidthPx()`、`maxHeightPx()`、`posPx()`、`xPx()`、`yPx()` | 组件本身 | 物理像素版本 |
+| `translatePx(x, y)` | 组件本身 | 平移显示位置，不影响布局 |
+| `clipCorner(bool)` | 组件本身 | 按圆角裁剪子组件 |
+| `overflowVisible(bool)` | 组件本身 | 允许子组件画到边界外 |
+| `floating(bool)` | 组件本身 | 脱离父组件布局 |
+| `layoutRules(rules)`、`clearLayoutRules()` | 组件本身 | 按父容器尺寸切换布局，见 [响应式布局](/core/responsive#容器布局规则) |
+| `boxLayout(layout)`、`clearBoxLayout()` | 组件本身 | CSS 风格的盒模型和 Flex 布局，见 [布局](/widgets/layout) |
+| `updateLayout()` | 组件本身 | 立即完成布局；期间触发的事件回调可能删除组件 |
+| `invalidateLayout()` | 组件本身 | 请求下一帧重新布局，多次请求只执行一次 |
 
-## C 接口
-
-包含 `<hiyui/c/widget.h>` 后，可通过以下接口创建和组合基础节点。节点句柄由父级拥有；需要跨回调保存时使用 C 引用接口。
-
-| C++ 操作 | C 函数 |
+| `FlexFlow` 值 | 说明 |
 | --- | --- |
-| `initPrimitive()` | `hiyui_primitive_create()` |
-| `textContent()`、`textOverflow()` | `hiyui_wdg_set_text_content()`、`hiyui_wdg_get_text_content()`、`hiyui_wdg_text_overflow()` |
-| `bindText()`、`clearTextBinding()` | `hiyui_wdg_bind_text()`、`hiyui_wdg_clear_text_binding()` |
-| `parent()`、`childAt()`、`reparent()` | `hiyui_wdg_parent()`、`hiyui_wdg_child_at()`、`hiyui_wdg_reparent()` |
-| `themeStyle(WidgetType)` | `hiyui_wdg_theme_style()` |
-| `themeStyle(provider)` | `hiyui_wdg_bind_theme_style()` |
-| `style(Style)`、`style(StyleSet)` | `hiyui_wdg_apply_style_spec()`、`hiyui_wdg_apply_style_spec_set()` |
-| `Ref::destroy()` | `hiyui_ref_destroy_target()` |
-| `scrollMode()`、`scrollbars()`、`scrollSnap()` | `hiyui_wdg_scroll_mode()`、`hiyui_wdg_scrollbars()`、`hiyui_wdg_scroll_snap()` |
-| `snapChild()`、`scrollOne()`、`scrollOnFocus()`、`scrollChain()` | `hiyui_wdg_snap_child()`、`hiyui_wdg_scroll_one()`、`hiyui_wdg_scroll_on_focus()`、`hiyui_wdg_scroll_chain()` |
-| `scrollToXPx()`、`scrollToYPx()`、`scrollByPx()` | `hiyui_wdg_scroll_to_x_px()`、`hiyui_wdg_scroll_to_y_px()`、`hiyui_wdg_scroll_by_px()` |
-| `stopScroll()`、`scrollIntoView()`、`scrollMetrics()` | `hiyui_wdg_stop_scroll()`、`hiyui_wdg_scroll_into_view()`、`hiyui_wdg_get_scroll_metrics()` |
-| `posPx()`、`positionPx()`、`translatePx()`、`translationPx()` | `hiyui_wdg_pos_px()`、`hiyui_wdg_get_position_px()`、`hiyui_wdg_translate_px()`、`hiyui_wdg_get_translation_px()` |
-| `minimumSizePx()`、`clipCorner()`、`overflowVisible()` | `hiyui_wdg_minimum_size_px()`、`hiyui_wdg_clip_corner()`、`hiyui_wdg_overflow_visible()` |
-| `topLayer()`、`textAlign()`、`imageScale()` | `hiyui_wdg_top_layer()`、`hiyui_wdg_text_align()`、`hiyui_wdg_image_scale()` |
-| `layoutEnvironment()`、`onEnvironmentChange()` | `hiyui_wdg_layout_environment()`、`hiyui_wdg_on_environment_change()` |
-| `maxWidth()`、`maxHeight()` | `hiyui_wdg_max_width()`、`hiyui_wdg_max_height()` |
-| `layoutRules()`、`clearLayoutRules()` | `hiyui_wdg_layout_rules()`、`hiyui_wdg_clear_layout_rules()` |
+| `Row`、`Column` | 横排、竖排 |
+| `RowWrap`、`ColumnWrap` | 横排、竖排，允许换行 |
+| `RowReverse`、`ColumnReverse` | 反向横排、反向竖排 |
 
-完整参数与返回值见 [Widget C 参考](/bindings/c/widget.h)。
+- 最小尺寸大于最大尺寸时按最小尺寸布局。
+- 最大尺寸不会自动开启滚动。
+- 同一轴的逻辑像素和物理像素最大尺寸写入同一个值，后设置的生效。
 
-## 布局
-
-| 方法 | 返回 | 说明 |
-| --- | --- | --- |
-| `pos(x, y)` | `Widget &` | 设置逻辑像素坐标 |
-| `size(w, h)`、`width(w)`、`height(h)` | `Widget &` | 设置逻辑像素尺寸；对应轴传 `HIYUI_AUTO` 时按内容计算 |
-| `fill()` | `Widget &` | 宽高均为父内容区的 100% |
-| `fillWidth()`、`fillHeight()` | `Widget &` | 对应轴为父内容区的 100% |
-| `flex(grow)` | `Widget &` | 按 grow 比例分配父 Flex 容器主轴的剩余空间；0 不参与分配 |
-| `align(anchor, x, y)` | `Widget &` | 相对父对象定位 |
-| `hidden(bool)` | `Widget &` | 设置可见性 |
-| `enabled(bool)` | `Widget &` | 设置交互状态 |
-| `flow(FlexFlow)`、`gap(int)` | `Widget &` | 设置 Flex 方向及逻辑像素间距 |
-| `minimumSize(w, h)` | `Widget &` | 设置逻辑像素最小尺寸；`0` 表示不限制 |
-| `maxWidth(w)`、`maxHeight(h)` | `Widget &` | 设置最大逻辑尺寸；非负值包含零上限，`HIYUI_AUTO` 移除局部上限，其他负值无操作 |
-| `sizePx(w, h)`、`widthPx(w)`、`heightPx(h)` | `Widget &` | 设置物理像素尺寸 |
-| `minimumSizePx(w, h)` | `Widget &` | 设置物理像素最小尺寸；`0` 表示不限制 |
-| `maxWidthPx(w)`、`maxHeightPx(h)` | `Widget &` | 设置物理像素最大尺寸；`HIYUI_AUTO` 解除限制 |
-| `layoutRules(rules)`、`layoutRules(host, rules)` | `Widget &` | 按父容器或指定祖先的内容逻辑尺寸应用一组规则；配置和数组立即复制 |
-| `clearLayoutRules()` | `Widget &` | 恢复仍受控字段的 base 并移除规则；重复调用无操作 |
-| `posPx(x, y)`、`xPx(x)`、`yPx(y)` | `Widget &` | 设置相对父内容原点的物理像素坐标 |
-| `positionPx()` | `Point` | 不包含滚动与平移的物理像素位置；失效对象返回零值 |
-| `translatePx(x, y)`、`translationPx()` | `Widget &` / `Point` | 设置或读取不参与布局的物理像素平移 |
-| `clipCorner(bool = true)` | `Widget &` | 按圆角裁剪子节点 |
-| `overflowVisible(bool = true)` | `Widget &` | 允许子节点绘制到自身边界外 |
-| `layoutMetrics()` | `LayoutMetrics` | 查询布局约束，长度为物理像素；百分比尺寸返回百分数及对应标志 |
-| `updateLayout()` | `Widget &` | 同步完成布局；事件回调可能删除组件 |
-| `invalidateLayout()` | `Widget &` | 请求下一次布局更新，重复请求合并 |
-
-`FlexFlow` 支持以下方向。
-
-| 值 | 说明 |
-| --- | --- |
-| `Row`、`Column` | 横向、纵向排列 |
-| `RowWrap`、`ColumnWrap` | 横向、纵向排列并允许换行 |
-| `RowReverse`、`ColumnReverse` | 反向横排、反向纵排 |
-
-内容尺寸和默认值的哨兵定义见 [常量与哨兵值](/core/constants)。
-
-`maxWidth()` 和 `maxHeight()` 支持挂载前配置，挂载时使用当前 DPI；后续随运行时 DPI 更新。逻辑与物理最大尺寸入口写入同一约束，同轴后写值覆盖先写值，另一轴不变；已请求销毁的组件无操作。C 对应入口接受相同哨兵，NULL 目标无操作。
-
-最小尺寸大于最大尺寸时，布局以最小尺寸为准。最大尺寸不会自动开启滚动；最小尺寸超过父内容区时允许溢出，由应用指定的滚动容器处理。尺寸组合见 [布局](/widgets/layout)。
-
-规则支持挂载前配置，非法描述保持原组。显式布局 setter 和样式内边距赋值解除所写字段的控制；后续 clear 或替换不覆盖这些字段。宿主约束、字段默认值、匹配顺序和 C 调用见 [容器布局规则](/core/responsive#容器布局规则)。
+尺寸组合示例见 [布局](/widgets/layout)。
 
 ## 滚动
 
-允许滚动的轴与滚动条显示方式分别设置。以下方法的动画参数默认是 `false`，滚动偏移与距离均为物理像素。
+偏移和距离使用物理像素，`animate` 默认 `false`。
 
 | 方法 | 返回 | 说明 |
 | --- | --- | --- |
-| `scrollMode(ScrollMode)` | `Widget &` | `Off` 禁止滚动，其他值控制允许滚动的轴 |
-| `scrollbars(ScrollbarMode)` | `Widget &` | 设置滚动条显示方式 |
-| `scrollSnap(Direction, ScrollSnap)` | `Widget &` | 设置水平或垂直方向的子项吸附方式 |
-| `snapChild(bool = true)` | `Widget &` | 允许当前节点作为父级滚动吸附目标 |
-| `scrollOne(bool = true)` | `Widget &` | 每次拖动至多跨越一个吸附子项 |
-| `scrollOnFocus(bool = true)` | `Widget &` | 获得焦点时滚动到可见区域 |
-| `scrollChain(bool = true)` | `Widget &` | 在滚动边界向祖先传递滚动 |
-| `pressLock(bool = true)` | `Widget &` | 指针移出后保持按压跟踪 |
-| `scrollElastic(bool = true)`、`scrollMomentum(bool = true)` | `Widget &` | 分别设置弹性越界和惯性滚动 |
-| `scrollToXPx(int, bool)`、`scrollToYPx(int, bool)` | `Widget &` | 滚动至指定偏移；未挂载或失效时无操作 |
-| `scrollByPx(dx, dy, bool)` | `Widget &` | 增加偏移，正值使视口向右下移动 |
-| `stopScroll()` | `Widget &` | 停止当前滚动动画 |
-| `scrollIntoView(bool)` | `Widget &` | 滚动各级祖先容器，使当前节点可见 |
-| `scrollMetrics()` | `ScrollMetrics` | `x`、`y` 为偏移，`left`、`top`、`right`、`bottom` 为四边剩余距离；弹性越界时距离可为负，失效对象各字段为零 |
-
-滚动条与吸附方式的可选值如下。
+| `scrollMode(ScrollMode)` | 组件本身 | 允许滚动的方向；`Off` 禁止滚动 |
+| `scrollbars(ScrollbarMode)` | 组件本身 | 滚动条显示方式 |
+| `scrollSnap(Direction, ScrollSnap)` | 组件本身 | 滚动停止时子组件对齐的位置 |
+| `snapChild(bool)` | 组件本身 | 作为父组件的对齐目标 |
+| `scrollOne(bool)` | 组件本身 | 每次拖动最多滚过一个子组件 |
+| `scrollOnFocus(bool)` | 组件本身 | 获得焦点时滚动到可见位置 |
+| `scrollChain(bool)` | 组件本身 | 滚到边界后继续滚动父组件 |
+| `scrollElastic(bool)`、`scrollMomentum(bool)` | 组件本身 | 越界回弹、惯性滚动 |
+| `pressLock(bool)` | 组件本身 | 手指移出后仍保持按下状态 |
+| `scrollToXPx(x, animate)`、`scrollToYPx(y, animate)` | 组件本身 | 滚动到指定偏移 |
+| `scrollByPx(dx, dy, animate)` | 组件本身 | 增加偏移；正值向右下 |
+| `scrollToTop(animate)`、`scrollToBottom(animate)` | 组件本身 | 滚到顶部、底部 |
+| `stopScroll()` | 组件本身 | 停止滚动动画 |
+| `scrollIntoView(animate)` | 组件本身 | 滚动所有父容器，使自身可见 |
+| `scrollMetrics()` | `ScrollMetrics` | `x`、`y` 为当前偏移，`left`、`top`、`right`、`bottom` 为各方向剩余距离；回弹时可为负 |
 
 | 值 | 说明 |
 | --- | --- |
-| `ScrollbarMode::Off` | 隐藏滚动条 |
-| `ScrollbarMode::Auto` | 有溢出时显示 |
-| `ScrollbarMode::Active` | 滚动期间显示 |
+| `ScrollbarMode::Off` | 不显示 |
+| `ScrollbarMode::Auto` | 内容超出时显示 |
+| `ScrollbarMode::Active` | 滚动时显示 |
 | `ScrollbarMode::Always` | 始终显示 |
-| `ScrollSnap::None` | 不吸附 |
-| `ScrollSnap::Start`、`ScrollSnap::Center`、`ScrollSnap::End` | 吸附到视口起点、中间或终点 |
+| `ScrollSnap::None` | 不对齐 |
+| `ScrollSnap::Start`、`Center`、`End` | 对齐到起点、中间、终点 |
 
-以下代码使横向列表按子项中心吸附。
+横向列表滚动停止时，让子组件对齐到中间：
 
 ```cpp
 track.scrollMode(ScrollMode::Horizontal).scrollbars(ScrollbarMode::Off);
 track.scrollSnap(Direction::Horizontal, ScrollSnap::Center).scrollOne();
 item.snapChild();
-item.scrollIntoView(false);
 ```
 
 ## 样式
 
-`style()` 接收 `Style` 或 `StyleSet`。`bg()`、`textColor()`、`fontSize()`、`radius()`、`padding()`、`margin()` 和边框方法用于单项修改。
+| 方法 | 返回 | 说明 |
+| --- | --- | --- |
+| `style(Style)`、`style(StyleSet)` | 组件本身 | 设置样式，未填写的字段不变，见 [Style](/styling/style) |
+| `bg()`、`textColor()`、`borderColor()` | 组件本身 | 传 `0xRRGGBB` 为固定颜色，传 `ThemeRole` 时跟随主题 |
+| `fontSize()`、`lineHeight()`、`radius()`、`opacity()`、`borderWidth()` | 组件本身 | 单项样式 |
+| `padding()`、`padLeft()` 等、`margin()`、`marginLeft()` 等 | 组件本身 | 内外边距 |
+| `surface(SurfaceRole)` | 组件本身 | 使用主题材质背景，随主题和 DPI 更新 |
+| `themeStyle(WidgetType)` | 组件本身 | 使用某类组件的主题，在其他样式之前调用 |
+| `themeStyle(provider)` | 组件本身 | 添加默认样式函数，返回 `StyleSet`，主题或 DPI 变化时重新调用 |
+| `state(StyleState, bool)` | 组件本身 | 手动设置交互状态 |
+| `textAlign(Align)` | 组件本身 | 文字对齐：`Start`、`Center`、`End` |
+| `imageScale(int)` | 组件本身 | 图片缩放，`256` 为原始大小 |
 
-固定颜色使用 `uint32_t` RGB 值。响应主题变化的颜色使用 `ThemeRole` 重载。
+颜色传 `HIYUI_DEFAULT`、数值传 `HIYUI_DEFAULT_INT` 恢复默认值，见 [组件语法](/core/syntax-design#恢复默认值)。
 
-颜色方法接受 `HIYUI_DEFAULT` 恢复主题默认。`fontSize()`、`radius()`、`padding()`、`margin()`、`opacity()`、`borderWidth()` 和单边内边距/外边距方法接受 `HIYUI_DEFAULT_INT` 恢复组件默认，恢复按当前 DPI 重算。哨兵值定义见 [常量与哨兵值](/core/constants)。
-
-`themeStyle(WidgetType)` 应在显式样式之前调用一次。`themeStyle(provider)` 追加默认样式提供者；提供者返回 `StyleSet`，立即应用并随主题和 DPI 更新。显式 `style()` 和单项样式覆盖默认样式。提供者返回的图片及路径须保持有效，直到图片被替换或组件销毁。
-
-为基础节点设置随主题变化的背景和文字色。
+用默认样式函数设置跟随主题的颜色：
 
 ```cpp
 control.themeStyle([] {
@@ -191,59 +144,106 @@ control.themeStyle([] {
 });
 ```
 
-`state(StyleState, bool)` 设置独立交互状态；`Normal` 无操作。状态样式字段见 [StyleSet](/styling/style-set)。
-
-`textAlign(Align)` 接受 `Start`、`Center`、`End`，设置文字水平对齐。`imageScale(int)` 对图片节点进行居中缩放，`256` 为原始大小；非图片节点无操作。
+样式函数返回的图片路径需要保持有效，直到图片被替换或组件销毁。
 
 ## 事件
 
-快捷方法包括 `onClick()`、`onPress()`、`onLongPress()` 和 `onChange()`。其他事件通过 `on(EventCode, callback)` 注册，重复绑定追加处理器。
+| 方法 | 说明 |
+| --- | --- |
+| `onClick()`、`onPress()`、`onLongPress()`、`onChange()` | 常用事件 |
+| `on(EventCode, callback)` | 任意事件 |
+| `onThemeChange()`、`onDpiChange()` | 主题或 DPI 变化后调用 |
+| `onEnvironmentChange()` | 父容器尺寸、输入方式或窗口区域变化后调用，见 [响应式布局](/core/responsive#环境通知) |
+| `onBackRequest()` | 处理返回操作，见 [事件](/core/event-system#返回请求) |
+| `sendEvent(code, data)` | 同步发送事件 |
 
-`onEnvironmentChange(callback, handle = nullptr)` 在有效布局完成后通知首个环境快照及后续变化，相同快照不重复通知。回调接受 `const LayoutEnvironment &` 或无参数，支持挂载前绑定，组件销毁时清理；订阅与窗口区域契约见 [响应式布局](/core/responsive#环境通知)。
+重复绑定会追加回调，不会替换。解绑方式见 [事件](/core/event-system#解绑)。
 
-## 查询
-
-`raw()` 返回底层指针。尺寸和内容区查询依赖布局结果，必要时先调用 `updateLayout()`。`textColor()` 返回当前生效文字色，失效对象返回 0。
-
-`layoutEnvironment(widget)` 查询内容逻辑尺寸、缩放、输入能力和所属窗口区域，不强制同步布局。未挂载或已请求销毁时返回默认快照；无窗口宿主时仍可有有效局部尺寸。字段和单位见 [环境查询](/core/responsive#环境查询)。
-
-`focusedWidget()` 获取默认输入组中的焦点引用，无焦点时返回空引用。`hasFocusGroup()` 查询组件是否属于焦点组，`focusNext(previous)` 在所属组内移动焦点。`windowFocused()` 查询所属桌面窗口的键盘焦点，非桌面平台返回 `false`。
-
-完整成员见 [Widget API](/api-reference/widget/widget)。
-
-## 提示与无障碍文案
-
-Windows、macOS 和 Linux 的 SDL 应用可向系统无障碍服务提供组件信息，macOS 支持 VoiceOver，Linux 通过 AT-SPI2 支持 Orca 等读屏器。平台范围与构建开关见 [无障碍构建](/guide/quick-start#无障碍构建)。
-
-包含 `<hiyui/accessibility/accessibility.h>` 后，可调用 `accessibilitySupported()` 查询当前构建是否包含系统无障碍后端。返回 `true` 不表示屏幕阅读器已开启。
-
-以下方法同时接受普通 UTF-8 字符串与 `LocalizedText`。后者由 [`tr()` 或 `trn()`](/core/i18n) 创建，切换语言时自动更新。
+## 焦点
 
 | 方法 | 返回 | 说明 |
 | --- | --- | --- |
-| `tooltip(const char *)`、`tooltip(const LocalizedText &)` | `Widget &` | 设置悬停提示；普通字符串取消翻译绑定 |
-| `accessibilityName(const char *)`、`accessibilityName(const LocalizedText &)` | `Widget &` | 设置无障碍名称；普通字符串取消绑定，`nullptr` 清除显式值 |
-| `accessibilityDescription(const char *)`、`accessibilityDescription(const LocalizedText &)` | `Widget &` | 设置无障碍说明；普通字符串取消绑定，`nullptr` 清除显式值 |
+| `keyFocus()` | 组件本身 | 加入键盘焦点导航 |
+| `focus()` | 组件本身 | 获取焦点，需已加入焦点导航 |
+| `focusNext(previous)` | 组件本身 | 移到下一个（或上一个）焦点 |
+| `focusedWidget()` | `Ref<Widget>` | 当前焦点组件；没有时为空 |
+| `hasFocusGroup()` | `bool` | 是否已加入焦点导航 |
+| `windowFocused()` | `bool` | 所在窗口是否有键盘焦点；非桌面平台返回 `false` |
+| `clickable(bool)` | 组件本身 | 是否接收点击；不改变禁用状态 |
+| `eventBubble(bool)` | 组件本身 | 事件是否传给父组件 |
 
-绑定复制文案和参数，组件销毁时自动解除。派生组件上的链式调用返回对应组件类型。
+## 查询
 
-`accessibilityRole(role, group)` 设置无障碍角色及选择组，保留显式名称。`accessibilityChanged()` 通知系统重新读取内容；无障碍后端未启用时无操作。
+| 方法 | 返回 | 说明 |
+| --- | --- | --- |
+| `width()`、`height()` | `int` | 当前尺寸，逻辑像素 |
+| `contentWidth()`、`contentHeight()` | `int` | 去掉内边距和边框后的尺寸 |
+| `widthPx()`、`contentWidthPx()` 等 | `int` | 物理像素版本 |
+| `boundsPx()` | `Rect` | 屏幕坐标中的区域 |
+| `toLocalPx()`、`toScreenPx()` | `Point` | 屏幕坐标与组件坐标互转 |
+| `positionPx()`、`translationPx()` | `Point` | 布局位置、平移量 |
+| `layoutMetrics()` | `LayoutMetrics` | 当前尺寸约束 |
+| `state()` | `WidgetState` | 当前交互状态 |
+| `isHidden()` | `bool` | 自身是否隐藏 |
+| `isVisible()` | `bool` | 自身和所有父组件都未隐藏 |
+| `parent()`、`childAt(i)`、`screen()`、`topLayer()` | `Ref<Widget>` | 父组件、子组件、屏幕、顶层；不存在时为空 |
+| `index()` | `int` | 在父组件中的序号 |
+| `contains(widget)` | `bool` | 是否包含某个组件，包括自身 |
+| `reparent(parent)` | 组件本身 | 移到其他父组件下；会形成循环时无效果 |
 
-为保存按钮设置随语言变化的提示和无障碍名称。
+尺寸依赖布局结果，刚创建的组件需要先调用 `updateLayout()`。组件已销毁时查询返回 `0`、空值或 `false`。
+
+## 基础节点
+
+`initPrimitive(parent, kind)` 创建不带组件主题的空白节点，用来组合自定义组件。同一个变量只能初始化一次。
+
+```cpp
+Widget control;
+control.initPrimitive(parent, PrimitiveKind::Pressable);
+control.themeStyle(WidgetType::Button).keyFocus();
+
+Widget caption;
+caption.initPrimitive(control, PrimitiveKind::Text);
+caption.textContent("保存").center().clickable(false).eventBubble();
+```
+
+| `PrimitiveKind` 值 | 说明 |
+| --- | --- |
+| `Object` | 普通节点，默认值 |
+| `Text` | 文本节点 |
+| `Pressable` | 可按下的节点 |
+
+| 方法 | 返回 | 说明 |
+| --- | --- | --- |
+| `textContent(text)` | 组件本身 | 设置文本节点内容；非文本节点无效果 |
+| `textContent()` | `std::string` | 读取文本；非文本节点返回空字符串 |
+| `textOverflow(TextOverflow)` | 组件本身 | `Wrap` 换行，`Ellipsis` 单行省略，`Dots` 按当前高度省略，`Clip` 不换行并裁剪超出部分 |
+| `bindText(LocalizedText, setter)` | 组件本身 | 绑定翻译文本，切换语言时调用 `setter(Widget &, const char *)`；再次绑定替换原绑定 |
+| `clearTextBinding()` | 组件本身 | 解除翻译绑定，保留当前文字 |
+
+## 提示与无障碍文案
+
+以下方法同时接受字符串和 `LocalizedText`。传 [`tr()`](/core/i18n) 生成的 `LocalizedText` 时，切换语言自动更新。
 
 ```cpp
 save.tooltip(tr("app.save.hint", "保存当前文件"))
     .accessibilityName(tr("app.save", "保存"));
 ```
 
-C API 中，`<hiyui/c/widget.h>` 提供无障碍配置、角色及更新通知；`<hiyui/c/i18n.h>` 提供普通文案和本地化文案接口。
+| 方法 | 返回 | 说明 |
+| --- | --- | --- |
+| `tooltip(text)` | 组件本身 | 悬停提示；传字符串会取消翻译绑定，传 `nullptr` 移除 |
+| `accessibilityName(text)` | 组件本身 | 读屏器读出的名称；`nullptr` 清除 |
+| `accessibilityDescription(text)` | 组件本身 | 读屏器读出的说明；`nullptr` 清除 |
+| `accessibilityRole(role, group)` | 组件本身 | 无障碍角色和选择组 |
+| `labelledBy(ref)` | 组件本身 | 用另一个组件的文字作为名称；显式名称优先，引用组件删除后恢复自身名称 |
+| `accessibilityChanged()` | 组件本身 | 通知读屏器重新读取 |
 
-| C++ 操作 | C 函数 |
-| --- | --- |
-| `accessibility()` | `hiyui_wdg_accessibility()` |
-| `accessibilityRole()` | `hiyui_wdg_accessibility_role()` |
-| `accessibilityChanged()` | `hiyui_wdg_accessibility_changed()` |
-| `accessibilityName(const char *)` | `hiyui_wdg_set_accessibility_name()` |
-| `accessibilityDescription(const char *)` | `hiyui_wdg_set_accessibility_description()` |
-| `accessibilityName(const LocalizedText &)` | `hiyui_wdg_bind_accessibility_name()` |
-| `accessibilityDescription(const LocalizedText &)` | `hiyui_wdg_bind_accessibility_description()` |
+组件销毁时绑定自动解除。系统无障碍支持需要在构建时开启，见 [无障碍](/core/accessibility)。
+
+## 相关页面
+
+- [组件语法](/core/syntax-design)
+- [Container 与 Ref](/core/container-ref)
+- [事件](/core/event-system)
+- [Widget API](/api-reference/widget/widget)

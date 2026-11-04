@@ -4,68 +4,54 @@ title: 调试工具
 
 # 调试工具
 
-调试功能需要在构建时用 CMake 选项开启，默认关闭。组件调试边框、性能监视器、内存监视器各自独立开关。
-
-## 编译选项
-
-| CMake 选项 | 默认值 | 说明 |
-| --- | --- | --- |
-| `HIYUI_DEBUG_OUTLINE` | `OFF` | 编译组件调试边框 |
-| `HIYUI_DEBUG_PERF` | `OFF` | 编译性能监视器（FPS、渲染耗时与 CPU 占用） |
-| `HIYUI_DEBUG_MEM` | `OFF` | 编译进程内存监视器（RSS 与峰值） |
-
-选项关闭时相关代码不进入产物，对应运行时 API 为空操作。
+显示组件边框、帧率和内存占用，用于排查布局和性能问题。
 
 ```sh
 cmake -B build -DHIYUI_DEBUG_OUTLINE=ON -DHIYUI_DEBUG_PERF=ON -DHIYUI_DEBUG_MEM=ON
-```
-
-安卓端推荐在 `android/local.properties` 中通过下列键开启：
-
-```properties
-hiyui.debugOutline=true
-hiyui.debugPerf=true
-hiyui.debugMem=true
-```
-
-`HIYUI_DEBUG_PERF` 联动 LVGL 的 `LV_USE_PERF_MONITOR`；WebAssembly 构建中 `LV_USE_SYSMON` 为 0，该项不生效。`HIYUI_DEBUG_MEM` 不依赖 LVGL 监视器配置，WebAssembly 构建中同样不生效。
-
-## 组件调试边框
-
-开启 `HIYUI_DEBUG_OUTLINE` 后，调用 `setComponentOutline(true)` 为所有组件（含浮层）绘制 1px 红色边框。
-
-```cpp
-hiyui::setComponentOutline(true);
-```
-
-`Application::run()` 启动时读取环境变量 `DEBUG`，值为 `1` 时自动开启组件边框。
-
-```sh
 DEBUG=1 ./app
 ```
 
-运行时切换开关，边框随之出现或消失，关闭后不再参与绘制。
+## 编译选项
 
-`setXmlDebugOutline(bool)` 与 `xmlDebugOutline()` 是别名，行为分别与 `setComponentOutline()`、`componentOutline()` 一致。
+三项功能都需要在构建时打开，默认关闭。关闭的功能不会编入程序，对应的函数不起作用。
 
-## 性能与内存监视器
+| CMake 选项 | Android `local.properties` | 默认值 | 功能 |
+| --- | --- | --- | --- |
+| `HIYUI_DEBUG_OUTLINE` | `hiyui.debugOutline=true` | `OFF` | 组件边框 |
+| `HIYUI_DEBUG_PERF` | `hiyui.debugPerf=true` | `OFF` | 帧率、渲染耗时、CPU 占用 |
+| `HIYUI_DEBUG_MEM` | `hiyui.debugMem=true` | `OFF` | 内存占用和峰值 |
 
-开启 `HIYUI_DEBUG_PERF` 或 `HIYUI_DEBUG_MEM` 后，`Application::run()` 启动时在默认屏幕角落显示对应监视器，无需运行时调用。
+浏览器构建不支持性能和内存监视器。
 
-- 性能监视器显示于右下角，内容为 FPS、渲染耗时与 CPU 占用。Windows 与桌面 Linux 读取系统级 CPU；Android 读取本进程 CPU，单核满载计为 100%，多核同时满载截断为 100%。
-- 内存监视器显示于左下角，内容为本进程驻留内存（RSS）与运行期峰值，每 300ms 刷新一次；平台无法读取时显示 `RSS n/a`。
+## 组件边框
 
-两项监视器不响应环境变量与运行时开关。
+为所有组件（包括弹出层）画 1px 红色边框：
 
-## API
+```cpp
+#include <hiyui/misc/debug.h>
+
+hiyui::setComponentOutline(true);
+```
 
 | 函数 | 返回 | 说明 |
 | --- | --- | --- |
-| `setComponentOutline(bool enabled)` | `void` | 开启或关闭组件调试边框；`HIYUI_DEBUG_OUTLINE` 关闭时为空操作 |
-| `componentOutline()` | `bool` | 返回当前开关状态，编译期未启用时为 `false` |
+| `setComponentOutline(enabled)` | `void` | 打开或关闭边框，运行时立即生效 |
+| `componentOutline()` | `bool` | 当前是否打开；未编入时始终为 `false` |
 
-声明位于 `<hiyui/misc/debug.h>`。
+启动时环境变量 `DEBUG=1` 会自动打开边框。XML 模块中的 `setXmlDebugOutline()`、`xmlDebugOutline()` 与上面两个函数作用相同。
+
+## 性能与内存监视器
+
+编入后程序启动时自动显示，不需要调用函数，也不受 `DEBUG` 环境变量控制。
+
+| 监视器 | 位置 | 内容 |
+| --- | --- | --- |
+| 性能 | 右下角 | 帧率、渲染耗时、CPU 占用 |
+| 内存 | 左下角 | 本进程内存占用和峰值，每 300ms 刷新；无法读取时显示 `RSS n/a` |
+
+CPU 占用在 Windows 和 Linux 桌面上是整机占用。在 Android 上是本进程占用，单核满载为 100%，超过 100% 时显示 100%。
 
 ## 相关页面
 
 - [Application](/core/application)
+- [编译参数](/build/options)

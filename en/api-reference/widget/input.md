@@ -84,7 +84,7 @@ Input & model(State< std::string > state, BindingHandle *handle=nullptr) &
 
 Two-way binding of committed text installing the model text rules
 
-Requires a state with fixed text rules created by State&lt;std::string&gt;::text; the rules and current value are applied once at mount completion. IME pre-edit is not written to the state; when the model value equals the source content the rewrite is skipped, preserving caret, selection and undo stack. User edits and program writes are normalized by the model and synced to all connections; an effective multiline change unbinds.
+Requires a state with fixed text rules created by State&lt;std::string&gt;::text; the rules and current value are applied once at mount completion. IME pre-edit is not written to the state; when the model value equals the source content the rewrite is skipped, preserving caret, selection and undo stack. User edits and program writes are normalized by the model and synced to all connections; an effective multiline change unbinds. Program writes through text and clear route through the model; a write rejected during state dispatch emits no public event, drops the value and leaves the binding unchanged. Edit-class operations (typing, pasting, inserting, undo) restore the model value on the widget when their write-back is rejected, and the binding enters Failed.
 
 
 BindingError for an invalid state handle or missing text rules

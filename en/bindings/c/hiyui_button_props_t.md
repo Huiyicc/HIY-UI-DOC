@@ -117,3 +117,11 @@ hiyui_image_fit_t fit
 ```
 
 HIYUI_IMAGE_FIT_DEFAULT uses Stretch.
+
+### text_overflow
+
+```c
+hiyui_text_overflow_t text_overflow
+```
+
+默认 WRAP，控制按钮内部文字。

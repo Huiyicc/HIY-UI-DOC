@@ -193,6 +193,14 @@ Creates a window at runtime, not necessarily inside setup, equivalent to C++ App
 
 Returns the new window handle. NULL when no application is active. On platforms without per-pixel alpha, Scale/ElasticScale/Flip3D degrade to None.
 
+### hiyui_app_window_system_info
+
+```c
+HIYUI_API void HIYUI_CALL hiyui_app_window_system_info(hiyui_window_system_info_t *out)
+```
+
+在应用 UI 线程读取平台快照；NULL 无操作。
+
 ### hiyui_app_navigate
 
 ```c

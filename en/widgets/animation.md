@@ -4,24 +4,27 @@ title: Animation
 
 # Animation
 
-HIY-UI provides three entry points: property transitions, the `Anim` builder, and custom per-frame animation.
+| Need | Use |
+| --- | --- |
+| Smooth transition when style changes | Property transition `transitionBg()`、`transitionAll()` |
+| Change a value over time | `Anim` |
+| Redraw frame by frame | `CustomDraw` with `fps` |
+| Execute callback periodically | `Timer` |
 
-## Property transitions
+## Property Transition
 
-Sets a 180 ms transition for button background changes.
+Background color transitions to new color over 180 milliseconds:
 
 ```cpp
 button.transitionBg(180);
 button.bg(0x3367D6);
 ```
 
-`transitionAll(duration)` sets one duration for all supported style properties. The animation switch and duration in theme tokens can participate in widget default transitions.
+`transitionAll(ms)` sets the same duration for all style properties that support transitions.
 
 ## Anim
 
-Include `<hiyui/anim/anim.h>` and use `Anim(target, exec)` to interpolate integer values. `exec` has the signature `void(void *, int32_t)`, receiving the target address and the current value; the default easing is `Ease::InOut`.
-
-In the following code, `value` is an application member of type `int32_t` whose lifetime covers the whole animation.
+Change an integer from start to end value over a time period, calling `exec` each frame. Header file `<hiyui/anim/anim.h>`.
 
 ```cpp
 const auto apply = +[](void *target, int32_t v) {
@@ -30,54 +33,71 @@ const auto apply = +[](void *target, int32_t v) {
 Anim(&value, apply).values(0, 100).duration(200).start();
 ```
 
+`value` is an `int32_t` held by the application and must remain valid during animation.
+
 | Method | Returns | Description |
 | --- | --- | --- |
-| `values(int32_t from, int32_t to)` | `Anim &` | Sets the start and end values |
-| `duration(uint32_t ms)`, `delay(uint32_t ms)` | `Anim &` | Sets the duration and the delay before start, in milliseconds |
-| `ease(Ease)` | `Anim &` | Sets the easing curve |
-| `playback(uint32_t ms)` | `Anim &` | Sets the reverse playback duration; `0` disables reverse playback |
-| `repeat(int32_t count)` | `Anim &` | Sets the repeat count; `1` for a single run, `LV_ANIM_REPEAT_INFINITE` for infinite |
-| `onFinished(AnimTargetCb)` | `Anim &` | Notified once after all playback and repeats finish naturally; not called on stop or replacement |
-| `onRemoved(AnimTargetCb)` | `Anim &` | Notified once on natural finish, stop, or replacement |
-| `start()` | `lv_anim_t *` | Starts the animation; the runtime is managed by the library, and the returned handle does not need to be kept |
-| `Anim::running(target, exec = nullptr)` | `bool` | Includes the delay phase; a null callback matches all animations on the target |
-| `Anim::retarget(target, exec, to)` | `bool` | Updates the end value and keeps the elapsed time; returns `false` when no animation matches |
-| `Anim::stop(target, exec)` | `void` | Stops matching animations; a null callback matches all animations of the target |
+| `Anim(target, exec)` | — | `exec` signature is `void(void *target, int32_t value)` |
+| `values(from, to)` | `Anim &` | Start and end values |
+| `duration(ms)` | `Anim &` | Duration in milliseconds |
+| `delay(ms)` | `Anim &` | Wait before starting in milliseconds |
+| `ease(Ease)` | `Anim &` | Easing curve, default `Ease::InOut` |
+| `playback(ms)` | `Anim &` | Duration to play backward after finish; `0` does not reverse |
+| `repeat(count)` | `Anim &` | Play count; `1` for once, `LV_ANIM_REPEAT_INFINITE` for infinite |
+| `onFinished(cb)` | `Anim &` | Called once when normal playback completes; not called if stopped or replaced |
+| `onRemoved(cb)` | `Anim &` | Called once when animation ends, whether normal, stopped, or replaced |
+| `start()` | `lv_anim_t *` | Start playback; no need to save return value |
+| `Anim::running(target, exec = nullptr)` | `bool` | Is playing, including delay phase |
+| `Anim::retarget(target, exec, to)` | `bool` | Change end point, continue from current progress; returns `false` if no matching animation |
+| `Anim::stop(target, exec)` | `void` | Stop animation |
 
-`AnimTargetCb` has the signature `void(void *)`, and its argument is the target used when creating the animation. The target address must stay valid until the animation is removed; call `Anim::stop()` before releasing the target, or reclaim target resources in `onRemoved()`. On natural completion, `onFinished()` is called first, then `onRemoved()`.
+When `exec` is `nullptr`, `running()` and `stop()` match all animations on that target.
 
-> `Anim` itself does not skip animations based on the theme switch; when the caller disables animations, set the final value directly.
+`cb` signature is `void(void *target)`. When normal completion occurs, `onFinished` is called first, then `onRemoved`.
 
-## C interface
+:::warning
+- Call `Anim::stop()` before freeing `target`, or free in `onRemoved`.
+- `Anim` does not read the animation switch from theme. When animations are disabled, the caller directly sets the final value.
+:::
 
-Include `<hiyui/c/anim.h>` and configure animations through `hiyui_anim_props_t`. `exec_cb` receives the current value; `finished_cb` and `removed_cb` receive the target, and `NULL` means no notification.
+### Easing
 
-| C++ operation | C function |
+`Ease` provides linear, polynomial, sine, exponential, circular, bounce, back, and elastic curves. `AngleLerp` and `Impact` are only available via `Easing::at()`; when passed to `Anim` they are treated as linear.
+
+## Frame-by-Frame Drawing
+
+`CustomDraw` refreshes at the specified frame rate when `fps` is greater than `0`:
+
+```cpp
+CustomDraw canvas({.fps = 60});
+```
+
+| Method | Description |
 | --- | --- |
-| `Anim(...).start()` | `hiyui_anim_start()` |
-| `Anim::running()` | `hiyui_anim_running()` |
-| `Anim::retarget()` | `hiyui_anim_retarget()` |
-| `Anim::stop(target, exec)` | `hiyui_anim_stop()`; `exec` must not be null |
-| `Anim::stop(target, nullptr)` | `hiyui_anim_stop_all()` |
+| `fps(int)` | Change frame rate; `0` for static drawing |
+| `start()`、`stop()` | Start, stop frame-by-frame refresh |
+| `Painter::tick(float dt)` | Called each frame; `dt` is seconds since last frame |
 
-Configuration fields are described in [Animation C Reference](/en/bindings/c/anim.h).
+Drawing still occurs in `paint()`. See [Custom Drawing](/en/widgets/custom-drawing).
 
-## Easing
+## Timer
 
-`Ease` provides linear, multi-degree polynomial, sine, exponential, circular, bounce, back, and elastic curves. `AngleLerp` and `Impact` support only evaluation through `Easing::at()` and are treated as linear when used as LVGL animation paths.
+Execute callback periodically on the UI thread. Header file `<hiyui/misc/timer.h>`.
 
-## Per-frame animation
-
-Custom-drawn animation is driven by the `CustomDraw` widget. `CustomDrawProps::fps` or `fps(int)` sets the frame rate, and `start()` and `stop()` control starting and stopping. When the frame rate is greater than `0`, `Painter::tick(float dt)` is called periodically at that rate, with `dt` the interval between two frames in seconds; the frame is still submitted in `paint()`.
-
-## Periodic callbacks
-
-After including `<hiyui/misc/timer.h>`, `Timer` runs periodic callbacks on the UI thread. A timer is owned by the application or a widget, can be moved, and cannot be copied.
+```cpp
+Timer timer;
+timer.start(1000, [] { refreshClock(); });
+```
 
 | Method | Returns | Description |
 | --- | --- | --- |
-| `start(uint32_t periodMs, callback)` | `void` | Replaces the existing periodic callback, in milliseconds; `0` is equivalent to `stop()` |
-| `stop()` | `void` | Cancels the callback; repeated calls are no-ops |
-| `active()` | `bool` | Whether a created timer is currently held |
+| `start(periodMs, callback)` | `void` | Start or replace callback; `0` is equivalent to `stop()` |
+| `stop()` | `void` | Stop; repeated calls have no effect |
+| `active()` | `bool` | Is running |
 
-Destruction stops the timer automatically, and stopping or destroying the timer inside its own callback is allowed. The C periodic callback uses `hiyui_timer_create()` from `<hiyui/c/misc.h>`, and the caller releases the handle with `hiyui_timer_destroy()`.
+`Timer` automatically stops when destroyed, is movable, not copyable. Callback can stop or destroy the `Timer`.
+
+## Related Pages
+
+- [Transition](/en/styling/transition)
+- [Custom Drawing](/en/widgets/custom-drawing)

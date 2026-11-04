@@ -4,120 +4,124 @@ title: Terminal
 
 ## Terminal
 
-`Terminal` displays UTF-8 text and VT control sequences, supporting colors, wide characters, the alternate screen, scrollback, selection, and copy.
-The widget does not create a shell and owns no process or network connection; all widget methods are called on the UI thread.
+Display terminal output with color, wide character, history scrolling, selection, and copy support. The component handles display and input only; it does not start shells, manage processes, or handle network connections.
 
-### Header
-
-The widget and the windowless model live in the following headers; the widget can also be included through `hiyui/hiyui.h`.
+### Header Files
 
 ```cpp
-#include <hiyui/widget/terminal.h>
-#include <hiyui/misc/terminal_model.h>
+#include <hiyui/widget/terminal.h>        // Component
+#include <hiyui/misc/terminal_model.h>    // Terminal model without UI
 ```
 
-### Minimal example
-
-`parent` is a mounted `Widget`; output bytes can be written in segments.
+### Minimal Example
 
 ```cpp
-using namespace hiyui;
 Terminal terminal({.height = 320});
 terminal.init(parent);
 terminal.write("\x1b[32mReady\x1b[0m\r\n");
+terminal.onData([](std::string_view bytes) { sendToShell(bytes); });
 ```
+
+`sendToShell()` is provided by the application. Output can be written multiple times.
 
 ### Props
 
 | Field | Type | Default | Description |
 |---|---|---|---|
-| `width` | `int` | `HIYUI_AUTO` | Logical pixels; the auto value fills the parent container width |
-| `height` | `int` | `300` | Logical pixels; the auto value fills the parent container height |
-| `fontSize` | `int` | `14` | Positive logical font size |
-| `scrollbackLines` | `int` | `2000` | Scrollback line limit; zero keeps no history |
-| `bg` | `uint32_t` | `HIYUI_DEFAULT` | Follows the theme background by default |
-| `textColor` | `uint32_t` | `HIYUI_DEFAULT` | Follows the theme body text color by default |
-| `animated` | `bool` | `true` | Allows cursor blinking, also controlled by the theme animation setting |
-| `readOnly` | `bool` | `false` | Disables user input; selection, copy, and scrollback remain available |
+| `width` | `int` | `HIYUI_AUTO` | Logical pixels; `HIYUI_AUTO` fills parent container |
+| `height` | `int` | `300` | Logical pixels |
+| `fontSize` | `int` | `14` | Logical font size, positive integer |
+| `scrollbackLines` | `int` | `2000` | Max history lines; `0` does not save history |
+| `bg` | `uint32_t` | `HIYUI_DEFAULT` | Background color, default follows theme |
+| `textColor` | `uint32_t` | `HIYUI_DEFAULT` | Text color, default follows theme |
+| `animated` | `bool` | `true` | Cursor blinks; does not blink when theme disables animation |
+| `readOnly` | `bool` | `false` | Prevent input; selection, copy, and scroll still work |
 
-Sentinel values are described in [Constants and Sentinel Values](/en/core/constants).
+See [Constants and Sentinel Values](/en/core/constants) for sentinel values.
 
-### Runtime methods
-
-Chained methods provide lvalue and rvalue overloads; the table lists the lvalue return types. Settings, writes, and bindings made before mounting take effect on mount.
-After destruction, writes and settings are no-ops and queries return empty values.
+### Methods
 
 | Method | Returns | Description |
 |---|---|---|
-| `write(bytes)` | `Terminal &` | Writes output, which may contain UTF-8, control sequences, and zero bytes; clears the selection |
-| `paste(text)` | `Terminal &` | Sends input following bracketed paste mode, normalizing line breaks to carriage return; no input while read-only |
-| `clearScrollback()` | `Terminal &` | Clears the scrollback and keeps the current screen |
-| `scrollLines(lines)` | `Terminal &` | Positive values scroll toward earlier content; clears the selection |
-| `fontSize(size)` | `Terminal &` | Changes the positive logical font size; `HIYUI_DEFAULT_INT` restores the default `14` |
-| `terminalSize()` | `TerminalSize` | Current grid; zero rows and zero columns while unmounted |
-| `terminalSize(size)` | `Terminal &` | Fixes the grid; a non-positive dimension restores automatic sizing from the available space |
-| `readOnly(value)` | `Terminal &` | Toggles the user input permission; does not block output query responses |
-| `readOnly()` | `bool` | Current read-only state; `false` while unmounted or after destruction |
-| `text()` | `std::string` | Current screen text, excluding scrollback, trailing spaces, and trailing empty lines |
-| `title()` | `std::string` | Title set by terminal control sequences |
-| `selectionText()` | `std::string` | Selection text; empty without a selection |
-| `copySelection()` | `Terminal &` | Copies a non-empty selection to the system clipboard |
-| `onData(callback, handle)` | `Terminal &` | Encoded input and automatic protocol responses; the callback receives `std::string_view` |
-| `onInput(callback, handle)` | `Terminal &` | Raw user input without protocol responses; the callback receives `const TerminalInput &` |
-| `onResize(callback, handle)` | `Terminal &` | Grid change notification; the callback receives `TerminalSize`; registering alone does not fire it |
-| `onTitleChange(callback, handle)` | `Terminal &` | Title change notification; the callback receives `std::string_view` |
+| `write(bytes)` | `Terminal &` | Write output; can contain UTF-8, control sequences, and null bytes; clears selection |
+| `paste(text)` | `Terminal &` | Send input as paste; invalid in read-only mode |
+| `clearScrollback()` | `Terminal &` | Clear history, retain current screen |
+| `scrollLines(lines)` | `Terminal &` | Positive number scrolls up; clears selection |
+| `fontSize(size)` | `Terminal &` | Change font size; `HIYUI_DEFAULT_INT` restores `14` |
+| `terminalSize()` | `TerminalSize` | Current columns and rows; `0` when not mounted |
+| `terminalSize(size)` | `Terminal &` | Fix columns and rows; if either not greater than `0`, auto-calculated from available space |
+| `readOnly(value)` | `Terminal &` | Toggle read-only |
+| `readOnly()` | `bool` | Is read-only; `false` when not mounted |
+| `text()` | `std::string` | Current screen text, excluding history and trailing whitespace |
+| `title()` | `std::string` | Title set by program via control sequence |
+| `selectionText()` | `std::string` | Selected text; empty when not selected |
+| `copySelection()` | `Terminal &` | Copy selected content to clipboard |
+| `onData(callback, handle)` | `Terminal &` | Bytes to send to shell; callback parameter `std::string_view` |
+| `onInput(callback, handle)` | `Terminal &` | Raw user input; callback parameter `const TerminalInput &` |
+| `onResize(callback, handle)` | `Terminal &` | Column and row change; callback parameter `TerminalSize` |
+| `onTitleChange(callback, handle)` | `Terminal &` | Title change; callback parameter `std::string_view` |
 
-The event `handle` defaults to empty; after an `EventHandle` is passed, `off()` can unbind.
-Byte views in callbacks are valid only during the callback. `onInput` does not cancel `onData`; when an
-external model takes over input, hand only `onInput` to the model so the two data streams are not sent
-to the process at the same time.
+Settings, writes, and event bindings called before mounting take effect when mounted. After component deletion, writes and settings are invalid, queries return empty values.
 
-### Advanced usage
+`std::string_view` in callbacks is valid only during callback execution. Pass `EventHandle *` to call `off()` later to unbind.
 
-`TerminalModel` creates no window; calls on the same instance must be serialized. The default size is 80 columns × 24 rows,
-the default scrollback is 2000 lines, non-positive sizes become 1, and negative history line counts become zero.
+`onData` and `onInput` trigger simultaneously. `onData` includes protocol data auto-replied by terminal; when using `TerminalModel`, accept only `onInput` to avoid duplicate sends.
+
+### TerminalModel
+
+Terminal model without UI, used to process output in background and then display in `Terminal`. The same instance cannot be called simultaneously by multiple threads.
 
 | Method | Returns | Description |
 |---|---|---|
-| `write(bytes)` | `void` | Feeds shell output and updates the VT state |
-| `input(input)` | `void` | Encodes raw input according to the current terminal mode |
-| `resize(size)` | `void` | Changes the grid; non-positive sizes are no-ops |
-| `size()` | `TerminalSize` | Current grid size |
-| `takeOutput()` | `std::string` | Takes the pending input and protocol responses; empty when there is no data |
+| `TerminalModel(size = {80, 24}, scrollbackLines = 2000)` | — | Size not greater than `0` treated as `1`; negative history lines treated as `0` |
+| `write(bytes)` | `void` | Write shell output |
+| `input(input)` | `void` | Encode user input per current terminal mode |
+| `resize(size)` | `void` | Change columns and rows; invalid if not greater than `0` |
+| `size()` | `TerminalSize` | Current columns and rows |
+| `takeOutput()` | `std::string` | Take data to send to shell; empty when none |
 | `text()` | `std::string` | Current screen text |
-| `screen()` | `std::string` | VT paint data of the current screen, including colors, title, cursor, and mouse modes |
+| `screen()` | `std::string` | Current screen draw data, write to `Terminal` to display |
 
-`TerminalInput::type` determines the meaning of the input.
-
-| Value | Description |
-|---|---|
-| `Text` | `text` is text input |
-| `Key` | `key` is a navigation, editing, or F1–F12 function key from `TerminalKey` |
-| `Character` | `character` is a Unicode codepoint |
-| `Paste` | `text` is the content to paste |
-| `Focus` | `pressed` indicates focus gained |
-| `Mouse` | `row` and `column` are zero-based; `button` 0 means movement, 1–3 are buttons, 4/5 are wheel up/down |
-
-`modifiers` is a bitmask: Shift is 1, Alt is 2, Ctrl is 4. `text` is valid only during the call.
-
-A model and its rendering widget on the same UI thread can be connected as in the example below; the model must outlive the bound callbacks.
+Connect model and component:
 
 ```cpp
 TerminalModel model({80, 24});
 Terminal view;
 view.terminalSize(model.size()).init(parent);
 view.onInput([&model](const TerminalInput &input) { model.input(input); });
+
 model.write("\x1b[31mremote output\x1b[0m");
 view.write(model.screen());
-auto outgoing = model.takeOutput();
+std::string outgoing = model.takeOutput();   // Send to shell
 ```
 
-The caller passes `outgoing` to the process or the transport connection. When a background thread produces frames, update the widget through the application's UI dispatch mechanism.
-`screen()` excludes the scrollback history and cannot restore another shell's protocol state; the receiving end uses the same grid and returns actions through raw input
-events. A fixed grid shrinks the font when space is short, and the actual glyph size of an embedded bitmap font is determined by the chosen font.
+Model lifetime must exceed view callback lifetime. When updating on background thread, schedule view updates via application UI thread. `screen()` excludes history.
 
-## Related pages
+Font size auto-shrinks when fixed rows/columns exceed available space.
+
+### TerminalInput
+
+| Field | Description |
+|---|---|
+| `type` | Input type, see table below |
+| `key` | Key for `Key` type |
+| `character` | Unicode codepoint for `Character` type |
+| `modifiers` | Modifier key mask: Shift `1`, Alt `2`, Ctrl `4` |
+| `text` | Text for `Text`, `Paste` type, valid only in callback |
+| `row`、`column` | Mouse row and column, starting from `0` |
+| `button` | `0` move, `1`–`3` button, `4`/`5` wheel up/down |
+| `pressed` | Mouse button pressed, or focus gained |
+
+| `TerminalInputType` Value | Description |
+|---|---|
+| `Text` | Text input |
+| `Key` | Direction, editing, or F1–F12 function key |
+| `Character` | Single character |
+| `Paste` | Paste |
+| `Focus` | Focus change |
+| `Mouse` | Mouse operation |
+
+## Related Pages
 
 - [Events](/en/core/event-system)
 - [Theme](/en/styling/theme)
-- [C++ Gallery Build](/en/build/cpp-gallery)

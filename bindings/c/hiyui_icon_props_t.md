@@ -25,3 +25,11 @@ uint32_t size
 ```c
 hiyui_font_icon_style_t style
 ```
+
+### animated
+
+```c
+hiyui_bool_t animated
+```
+
+码点与样式轴切换是否流变，0 = 默认开启

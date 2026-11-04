@@ -125,6 +125,14 @@ HIYUI_API hiyui_event_code_t HIYUI_CALL hiyui_event_register(void)
 
 Allocates a custom event code on the UI thread. It stays valid for the process lifetime and is never reused.
 
+### hiyui_native_event_code
+
+```c
+HIYUI_API hiyui_event_code_t HIYUI_CALL hiyui_native_event_code(uint32_t native_code)
+```
+
+Maps a native event code of the current LVGL instance to a C binding code. Standard events reuse existing codes, custom events are registered on first import and repeated imports return the same code. Subscription filter values such as LV_EVENT_ALL are not valid inputs.
+
 ### hiyui_wdg_send_event
 
 ```c

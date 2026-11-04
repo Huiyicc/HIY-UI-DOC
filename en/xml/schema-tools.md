@@ -4,124 +4,107 @@ title: Schema and Offline Validation
 
 # Schema and Offline Validation
 
-`XmlSchema` is a serializable snapshot of Registry metadata and XML document-level rules, used for attribute references, editor hints, and offline validation that creates no UI objects.
+`XmlSchema` holds information about all XML widgets and document rules. Use it to generate property references, provide editor completion, or validate XML without creating a UI.
 
-## Format Comparison
+```sh
+hiyui-xml schema hiyui.schema.xml
+hiyui-xml validate hiyui.schema.xml ui/main.xml
+```
 
-| Format | Content | Purpose |
-|---|---|---|
-| Registry snapshot | Deep-copied metadata of the modules and widgets registered in the current process | Generating Schemas, detecting the registry revision |
-| Dedicated Schema XML | Document rules, modules, widgets, attributes, default values, ranges, and enum values | Persistence and interchange between tools |
-| XSD | Projection of the elements and attributes of one namespace | XML editor completion and basic checks |
-| Markdown reference | Attribute tables organized by module and widget | Offline lookup |
-
-The dedicated Schema XML uses the namespace URI `urn:hiyui:xml-schema` and is the storage format for the complete metadata. An XSD exports one namespace at a time and does not replace the dedicated Schema XML.
-
-Attribute and enum display names are stored in optional `DisplayName` child elements, and attribute descriptions in `Description`. Older Schemas without display names remain readable and use the original names for display. XSD exports labels and descriptions as annotations while retaining XML names for enum restrictions; Markdown attribute tables show both names. Schema merging includes display names when comparing metadata.
-
-## Build Tools
-
-Enable the XML layout and XML tools targets:
+## Build
 
 ```sh
 cmake -S . -B build -DHIYUI_ENABLE_XML_LAYOUT=ON -DHIYUI_BUILD_XML_TOOLS=ON
 cmake --build build --target hiyui_xml_tool
 ```
 
-`HIYUI_BUILD_XML_TOOLS=ON` requires `HIYUI_ENABLE_XML_LAYOUT=ON` to be set as well. The produced executable is named `hiyui-xml` and links Hiy-UI statically.
+`HIYUI_BUILD_XML_TOOLS` requires `HIYUI_ENABLE_XML_LAYOUT` to be enabled. The output program is named `hiyui-xml` and is statically linked with HIY-UI.
+
+## Output Format
+
+| Format | Content | Purpose |
+|---|---|---|
+| Dedicated Schema XML | Complete information: modules, widgets, properties, defaults, ranges, enums, document rules | Save and exchange; other formats are generated from this |
+| XSD | Elements and properties of a single namespace | XML editor completion and basic validation |
+| Markdown | Property tables grouped by module and widget | Reference |
+
+The dedicated Schema XML namespace is `urn:hiyui:xml-schema`. XSD exports one namespace at a time and cannot replace the dedicated Schema XML. Property display names and descriptions are written in `DisplayName` and `Description` respectively; older Schema without display names can still be read.
 
 ## Commands
 
-| Command | Result |
+| Command | Purpose |
 |---|---|
-| `hiyui-xml schema <output\|->` | Generates the dedicated Schema XML from the built-in widget Registry |
-| `hiyui-xml merge <output\|-> <schema>...` | Merges one or more dedicated Schema XML files |
-| `hiyui-xml xsd <schema> <namespace-uri> <output\|->` | Projects the XSD of the given namespace from a dedicated Schema XML |
-| `hiyui-xml reference <schema> <output\|->` | Generates the Markdown attribute reference from a dedicated Schema XML |
-| `hiyui-xml validate <schema> <xml>` | Validates layout or Window XML against a dedicated Schema XML |
+| `hiyui-xml schema <output\|->` | Generate dedicated Schema XML from built-in widgets |
+| `hiyui-xml merge <output\|-> <schema>...` | Merge multiple dedicated Schema XMLs |
+| `hiyui-xml xsd <schema> <namespace-uri> <output\|->` | Export XSD for specified namespace |
+| `hiyui-xml reference <schema> <output\|->` | Generate Markdown property reference |
+| `hiyui-xml validate <schema> <xml>` | Validate layout or Window XML |
 
-When the output path of `schema`, `merge`, `xsd`, or `reference` is `-`, output is written to standard output. Diagnostics are written to standard error and contain the source, line and column, diagnostic code, element, and attribute information.
+Use `-` for output path to write to stdout. Diagnostics are written to stderr and include file, line, column, code, element, and property.
 
 | Exit Code | Meaning |
 |---|---|
-| `0` | Command completed; the validation result is valid |
-| `1` | Schema reading or generation failed, or XML validation failed |
-| `2` | Malformed arguments, or the output could not be written |
-
-Generate the built-in widget Schema:
+| `0` | Success, validation passed |
+| `1` | Schema read, generation, or XML validation failed |
+| `2` | Argument error or unable to write output |
 
 ```sh
-hiyui-xml schema hiyui.schema.xml
-```
-
-Merge the built-in widget and extension widget Schemas:
-
-```sh
+# Merge built-in and extension widgets
 hiyui-xml merge designer.schema.xml hiyui.schema.xml extension.schema.xml
-```
 
-Schemas taking part in a merge must have the same document-level rules and common attributes. Module content for the same namespace is kept once only when it is fully identical; on differing content the command returns exit code `1` and reports the conflicting namespaces. A Schema generated from multiple inputs sets `registryRevision` to `0`, meaning the result does not correspond to a single Registry snapshot.
-
-Generate the XSD for the built-in widget namespace:
-
-```sh
+# Export XSD for built-in widgets
 hiyui-xml xsd hiyui.schema.xml urn:hiyui:ui hiyui-ui.xsd
 ```
 
-Validate a layout file:
-
-```sh
-hiyui-xml validate hiyui.schema.xml ui/main.xml
-```
+Merge requires identical document rules and common properties across all input Schemas. When content in the same namespace is identical, it is kept once. When content differs, the merge returns exit code `1` and indicates the conflicting namespace. The result's `registryRevision` is `0`.
 
 ## Library API
 
-Generate a Schema from the current Registry and validate a file:
-
 ```cpp
-XmlSchema schema =
-    xmlSchemaFromRegistry(XmlRegistry::instance().snapshot());
+XmlSchema schema = xmlSchemaFromRegistry(XmlRegistry::instance().snapshot());
 XmlSchemaTextResult text = xmlSchemaToXml(schema);
 XmlValidationResult result = xmlValidateFile("ui/main.xml", schema);
 ```
 
-Merge multiple parsed Schemas:
+| Function | Purpose |
+|---|---|
+| `xmlSchemaFromRegistry(snapshot)` | Generate Schema from registry information |
+| `xmlSchemaFromXml` | Read dedicated Schema XML |
+| `xmlSchemaToXml` | Write dedicated Schema XML |
+| `xmlMergeSchemas(inputs)` | Merge; rules same as `merge` command |
+| `xmlSchemaToXsd` | Export XSD |
+| `xmlSchemaToMarkdown` | Export Markdown |
+| `xmlValidate`, `xmlValidateFile` | Validate XML |
 
-```cpp
-const std::array<XmlSchema, 2> inputs = {builtinSchema, extensionSchema};
-XmlSchemaMergeResult merged = xmlMergeSchemas(inputs);
-```
+Results include structured diagnostics; `valid()` returns `false` on error. The validation result's `dependencies` is a deduplicated list of `Include` files, which can be used for file watching. The `sourceResolver` and limits in `XmlLoadOptions` apply to validation as well.
 
-`xmlSchemaFromXml` reads a dedicated Schema XML. `xmlMergeSchemas` performs the same strict merge as the `merge` command. `xmlSchemaToXsd` and `xmlSchemaToMarkdown` generate the XSD projection and the Markdown reference respectively. Returned results contain structured diagnostics; `valid()` returns `false` when error-level diagnostics exist.
-
-`registryRevision` records the Registry revision at Schema generation time. After module or widget registration state changes, new snapshots and new Schemas reflect the new revision; existing snapshots and Schemas stay unchanged.
+`registryRevision` records the registry version at the time of generation. When registry state changes afterward, newly generated Schemas are unchanged.
 
 ## Validation Coverage
 
-Offline validation covers XML syntax, namespaces, elements, attribute types, required attributes, binding applicability, child modes, resource elements, ItemList, ItemTree, Repeater, Window, Include, and loading resource limits.
+| Category | Checks |
+|---|---|
+| Basic | XML syntax, namespaces, elements, property types, required properties, child element rules |
+| Binding | Whether properties allow `binding`, expressions in strings, whether non-string properties are complete expressions, targets of `twoWay` |
+| Resources | Whether `resource` is in direct child positions, whether `id` is required, whether `id` duplicates at the same level, `Style` states, `Include` root elements |
+| Lists | `ItemList`, `ItemTree`, `Repeater`: unique `ItemTemplate` and widget root, `items` expressions, `{item:...}` position restrictions, templates cannot have `id`, cannot nest |
+| Other | `Window`, `Include`, loading limits |
 
-Resource validation covers direct child position, required `id`, duplicate `id` within one scope, Style states, and Include resource root elements. Repeater validation covers a unique `ItemTemplate`, a unique widget root, the `items` collection expression, item expression positions, template `id` restrictions, and nested Repeater restrictions. Expression validation also covers string interpolation, the complete-expression requirement of scalar attributes, and the `twoWay` target contract.
+Validation does not create a UI or read `XmlContext`. Whether `resource`, `binding`, and `collection` names exist is determined at runtime; offline validation only checks expression syntax and position.
 
-The validator creates no LVGL objects and does not read the current commands, resources, styles, bindings, or collections in `XmlContext`. Whether resource, binding, and collection names exist is decided by the runtime context; offline validation checks only expression syntax and allowed positions.
+XSD includes the structure of `resource` children and `Template` children. Cross-namespace references and complete document semantics are checked by `hiyui-xml validate` or `xmlValidate`.
 
-The XSD projection includes resource child elements and Template child element structure. Cross-namespace references, the runtime context, and full document semantics are still checked by `hiyui-xml validate` or `xmlValidate`.
+## Designer
 
-The source resolver and resource limits of `XmlLoadOptions` apply to `xmlValidate` and `xmlValidateFile` as well. The `dependencies` of a validation result returns the deduplicated Include source IDs, which a host file watcher can use to build dependency relations.
+HIYDesignUI reads property display name, description, type, range, and default value from registry information to generate the property panel.
 
-## Designer Integration
-
-HIYDesignUI builds its property panel from registered display names, descriptions, types, ranges, and defaults. Display labels do not change the XML attribute names or enum values saved in a project; see [Attribute Annotations](/en/xml/custom-widget#props-and-fields).
-
-`hiyui-xml schema` registers only the Hiy-UI built-in widgets. A designer can save this Schema separately and pass each extension's exported Schema to `merge` as an independent input. The designer's widget palette reads module, namespace, preferred prefix, widget, and attribute metadata from the merge result and does not need to link extension widget types.
-
-Custom modules that must load inside the designer process register through the public registration APIs, then generate a Schema through `XmlRegistry::snapshot()` and `xmlSchemaFromRegistry`. After a module is registered or unregistered, take a new snapshot; existing snapshots and Schemas stay unchanged and remain usable for the current document or for rollback on failure.
-
-Discovery, loading, and unloading of dynamic module files are managed by the desktop designer. The Hiy-UI Registry owns namespaces, registration tokens, deep-copied metadata, and revisions; the library loads no dynamic libraries and watches no files.
-
-`XmlReloadHost` handles candidate tree loading, commit on success, rollback on failure, and old tree destruction. File watching is managed by the designer; the watcher calls reload after the root document or an Include dependency changes. `sourceId()` and `dependencies()` provide the root document and Include source IDs of the most recent load attempt.
+- `hiyui-xml schema` contains only built-in widgets. Each extension exports its own Schema; the designer passes them to `merge`, and the component panel reads the merged result without needing to link extension widget types.
+- Custom modules that need to be used in the designer process are registered through the public registration API, then generate Schema using `snapshot()` and `xmlSchemaFromRegistry`. After registration or unregistration, call `snapshot()` again; existing copies can continue to be used for the current document.
+- Discovery, loading, and unloading of dynamic libraries are managed by the designer. HIY-UI does not load dynamic libraries or monitor files.
+- After a file changes, the designer calls `XmlReloadHost` to reload. On success, replace; on failure, rollback. `sourceId()` and `dependencies()` return the root file and `Include` files of the most recent load.
 
 ## Related Pages
 
 - [XML Layout Quick Start](/en/xml/quick-start)
 - [Custom XML Widgets](/en/xml/custom-widget)
-- [C Binding and XML Registration](/en/xml/c-binding)
+- [C Using XML](/en/languages/c-xml)

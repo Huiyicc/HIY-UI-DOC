@@ -4,52 +4,76 @@ title: Theme
 
 # Theme
 
-`Theme` stores the token table and provides a default `StyleSet` per widget type.
-
-## Token
-
-A token is a named value in a theme, covering semantic colors, spacing, corner radius, font sizes, animation durations, frosted glass parameters, and title bar colors. `Theme::set()` returns the theme reference and supports chaining.
+A global set of colors, rounded corners, font sizes, and other settings. After switching theme, all widgets that follow theme automatically update.
 
 ```cpp
-Theme theme;
-theme.set(Token::Primary, 0x3367D6)
-     .set(Token::Surface, 0xFFFFFF)
-     .set(Token::TextPrimary, 0x202124)
-     .set(Token::RadiusMD, 8);
+setTheme(DarkTheme);
 ```
 
-`Theme::get(Token::Primary)` reads a token value and returns [`HIYUI_NONE`](/en/core/constants) when unset.
+## Built-in themes
 
-`ThemeRole` is a semantic color role (`Primary`, `Surface`, `TextPrimary`, `Danger`, and others) used for runtime color bindings; after a theme switch, bound positions take the color from the new theme.
+| Theme | Description |
+| --- | --- |
+| `LightTheme` | Light, default |
+| `DarkTheme` | Dark |
+| `NeteaseTheme` | Netease Music style |
+| `DreamTheme` | Purple-blue cool tone |
+| `BlurTheme`, `BlurLiteTheme` | Light frosted glass, dark text |
+| `BlurDarkTheme` | Dark frosted glass, light text |
+
+## Generate theme from color
+
+Generate complete color scheme from one color following Material Design 3 rules:
+
+```cpp
+setTheme(Theme::fromSeed(0x6750A4));      // Light
+setTheme(Theme::fromSeedDark(0x6750A4));  // Dark
+```
+
+## Custom theme
+
+```cpp
+Theme theme = LightTheme;
+theme.set(Token::Primary, 0x3367D6)
+     .set(Token::RadiusMD, 8);
+setTheme(theme);
+```
+
+`Token` includes colors, spacing, rounded corners, font sizes, animation duration, frosted glass parameters, and title bar colors. `theme.get(Token::Primary)` reads value.
+
+Theme object passed to `setTheme()` must stay valid while in use. Built-in themes always valid. `currentTheme()` returns current theme.
+
+## Make widgets follow theme
+
+Use `ThemeRole` for color; it automatically updates after theme switch:
 
 ```cpp
 title.textColor(ThemeRole::TextPrimary);
 panel.bg(ThemeRole::Surface);
 ```
 
-## Predefined themes
+Fixed color values do not change after theme switch.
 
-The headers provide `LightTheme` (default construction gives the light variant), `DarkTheme`, `NeteaseTheme`, `DreamTheme`, `BlurTheme`, and `BlurDarkTheme`.
+## Font size
 
-`Theme::fromSeed(seed)` and `Theme::fromSeedDark(seed)` generate Material Design 3 light and dark themes from a seed color.
+`FontScale` defines 6 font size steps, set via `theme.setFont()`.
 
-```cpp
-const Theme brand = Theme::fromSeed(0x6750A4);
-setTheme(brand);
-```
+| Preset | `xs` | `sm` | `md` | `lg` | `xl` | `xxl` |
+| --- | --- | --- | --- | --- | --- | --- |
+| `DesktopFont` (default) | 12 | 14 | 16 | 18 | 24 | 32 |
+| `MobileFont` | 14 | 16 | 18 | 20 | 28 | 36 |
+| `EmbeddedFont` | 10 | 12 | 14 | 16 | 20 | 24 |
 
-## Switching
+## Widget default styles
 
-```cpp
-setTheme(DarkTheme);
-```
+Theme provides default `StyleSet` per widget type, e.g. `theme.button()`, `theme.card()`. Styles set directly on widget override theme defaults.
 
-The object passed to `setTheme()` must stay valid while the theme is in effect. Predefined themes have static lifetime. `currentTheme()` returns the currently active theme.
+## Theme switch animation
 
-## Font scale
+Switch theme with transition animation, see [Visual Effects · Theme Switch Transition](/en/styling/effects#theme-switch-transition).
 
-`FontScale` defines six font size steps from xs to xxl. `DesktopFont`, `MobileFont`, and `EmbeddedFont` provide presets; custom scales can be written with `setFont()`.
+## Related Pages
 
-## Widget styles
-
-The theme provides default StyleSets per `WidgetType` (`theme.button()`, `theme.card()`, and others). Widgets read the matching style at initialization and on theme switches; explicitly set properties override theme defaults.
+- [Styling Overview](/en/styling/overview)
+- [StyleSet](/en/styling/style-set)
+- [Constants](/en/core/constants)

@@ -36,6 +36,14 @@ uint32_t iconCodepoint
 
 Icon codepoint
 
+### selectedIconCodepoint
+
+```cpp
+uint32_t selectedIconCodepoint
+```
+
+Icon codepoint for the selected state; 0 = reuse iconCodepoint, and selection switches use the morph transition
+
 ### iconSrc
 
 ```cpp

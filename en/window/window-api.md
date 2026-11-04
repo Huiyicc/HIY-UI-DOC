@@ -4,15 +4,10 @@ title: Window Creation and Configuration
 
 # Window Creation and Configuration
 
-Windows are created and owned by `Application::createWindow()`, called in the derived class's `setup()`.
+Call `createWindow()` in `Application::setup()` to create a window. The window is owned by `Application`.
 
 ```cpp
-auto &window = createWindow({
-    .title = "Editor",
-    .width = 1024,
-    .height = 720,
-});
-
+auto &window = createWindow({.title = "Editor", .width = 1024, .height = 720});
 window.root(EditorView{});
 ```
 
@@ -20,115 +15,130 @@ window.root(EditorView{});
 
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |
-| `title` | `const char *` | `"Hiy-UI"` | UTF-8 title |
-| `width` | `int` | `800` | Window width in pixels |
-| `height` | `int` | `600` | Content area height in pixels; in borderless mode the title bar and menu bar are added on top of this value |
-| `borderless` | `bool` | `false` | Borderless mode, see [Borderless Window](/en/window/borderless) |
-| `resizable` | `bool` | `true` | Allows resizing by dragging |
-| `shadow` | `bool` | `true` | Shadow for borderless windows; only takes effect in borderless mode |
-| `x`, `y` | `int` | `-1` | Initial position in pixels; `-1` centers the window |
-| `titleBar` | `TitleBarProps` | `{}` | Custom-drawn title bar properties; only takes effect in borderless mode |
-| `enterAnimation` | `WindowAnimation` | `{}` | Enter animation |
-| `exitAnimation` | `WindowAnimation` | `{}` | Exit animation |
-| `menuBar` | `MenuBarProps` | `{}` | Application menu bar styling; only takes effect on borderless desktop platforms |
-| `initiallyHidden` | `bool` | `false` | On desktop platforms the window stays hidden after creation and mounting until `show()` is called explicitly; ignored on other platforms |
-| `background` | `WindowBackground` | `{}` | Window background, covering the title bar and the content area |
+| `title` | `const char *` | `"Hiy-UI"` | Title, UTF-8 |
+| `width` | `int` | `800` | Width, pixels |
+| `height` | `int` | `600` | Content area height, pixels; for borderless windows, title bar and menu bar height are additional |
+| `borderless` | `bool` | `false` | Borderless window; see [Borderless Windows](/en/window/borderless) |
+| `resizable` | `bool` | `true` | Allow resizing by dragging |
+| `shadow` | `bool` | `true` | Window shadow; borderless windows only |
+| `x`, `y` | `int` | `-1` | Initial position, pixels; `-1` centers the window |
+| `titleBar` | `TitleBarProps` | `{}` | Title bar; borderless windows only |
+| `enterAnimation` | `WindowAnimation` | `{}` | Open animation |
+| `exitAnimation` | `WindowAnimation` | `{}` | Close animation |
+| `menuBar` | `MenuBarProps` | `{}` | Menu bar style; desktop borderless windows only |
+| `initiallyHidden` | `bool` | `false` | Remain hidden after creation until `show()` is called; desktop only |
+| `background` | `WindowBackground` | `{}` | Window background; see [Window Background](#window-background) |
 
-## Root widget
+FBDEV backend uses device resolution.
 
-`root(Widget&&)` mounts the widget tree into the window content area and fills it. Widget lifetime is managed by the window; bound `Ref`s stay associated.
-
-## Control
-
-`title()`, `size()`, `position()`, and `resizable()` modify window properties. The height parameter of `size()` is the content area height; in borderless mode the title bar and menu bar are added on top of this value.
-
-`show()` shows the window, `hide()` hides it, and `close()` starts the close sequence. When the exit animation is enabled, the object is destroyed after the animation finishes. Desktop windows also support `minimize()`, `maximize()`, and `restore()`.
-
-| Method | Return | Description |
-| --- | --- | --- |
-| `onCloseRequest(handler)` | `Window &` | Binds the close request callback, which receives a `WindowCloseEvent &`; repeated binding appends handlers, and the window is kept if any callback calls `cancel()` |
-| `requestBack()` | `bool` | Processes overlays, input cancellation, local areas, and page history synchronously; returns `true` when consumed, returns `false` and does not exit the application when the root page has nothing to handle |
-
-The full processing order of `requestBack()` is described in [Window Navigation](/en/window/multi-window#back-request).
-
-To confirm before closing, call `cancel()` in the callback first, then call `close()` again after confirmation completes:
-
-```cpp
-window.onCloseRequest([](WindowCloseEvent &request) { request.cancel(); });
-```
-
-## Title internationalization
-
-| Method | Return | Description |
-| --- | --- | --- |
-| `title(const char *)` | `Window &` | Copies the UTF-8 title and removes the translation binding; `nullptr` is treated as an empty title |
-| `title(const LocalizedText &)` | `Window &` | Copies the message description; on language switch, updates the system window title and the custom-drawn title bar |
-
-Bind a title to a created window:
-
-```cpp
-window.title(tr("app.window.title", "设置"));
-```
-
-For registering language packs and switching languages, see [Internationalization](/en/core/i18n).
-
-## Window background
-
-`WindowBackground` is set through `WindowProps::background` and can also be replaced at runtime.
-
-Create a window that uses system background blur:
-
-```cpp
-auto &window = createWindow({
-    .title = "Editor",
-    .background = {.mode = WindowBackgroundMode::SystemBlur},
-});
-```
-
-### WindowBackground
+### WindowAnimation
 
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |
-| `image` | `BgImage` | `{}` | Only takes effect in `Content` mode; when `src` is empty, the theme background color is used |
-| `blur` | `Backdrop` | `{.opacity = 255}` | Only takes effect on the window background image; `blurRadius` is in logical pixels, `HIYUI_NONE_INT` uses the theme radius, `0` shows the original image |
-| `overlay` | `Overlay` | `{}` | Overlay color and its alpha; when unset, image and system blur use the theme `GlassTint` and `WindowTintOpacity`, and transparent mode applies no overlay |
-| `mode` | `WindowBackgroundMode` | `Content` | Background source |
+| `type` | `WindowAnimationType` | `None` | Animation type |
+| `duration` | `uint32_t` | `0` | Duration, milliseconds; `0` uses theme default |
+| `easing` | `Ease` | `Ease::InOut` | Easing curve |
 
-The image file path is copied by the window. The image descriptor and its pixel data are owned by the caller until the background is replaced or the window is destroyed. Sentinel values are defined in [Constants and Sentinel Values](/en/core/constants).
-
-### WindowBackgroundMode
-
-| Value | Description |
+| `WindowAnimationType` Value | Description |
 | --- | --- |
-| `Content` | Uses the theme background color or an image inside the window |
-| `Transparent` | Shows the content behind the window; uses the theme background color when unsupported |
-| `SystemBlur` | Blurs the content behind the window with the system; uses the opaque theme background color when unsupported or when enabling fails |
+| `None` | No animation |
+| `Fade` | Fade in/out |
+| `Scale` | Scale from center |
+| `ElasticScale` | Elastic scale from center |
+| `Flip3D` | 3D flip |
 
-`Transparent` and `SystemBlur` are supported on desktop windows only; other platforms use `Content`. Both modes ignore `image` and `blur`; the system blur strength is controlled by the operating system.
+## Methods
 
-System blur is available in the following environments: Windows 7 with Aero desktop composition enabled, Windows 10 and Windows 11 with background blur capability, macOS, and X11 compositors that support a background blur protocol. Windows 8/8.1 and Windows 7 without Aero use the opaque theme background color. Wayland supports transparency; selecting system blur uses the opaque theme background color.
-
-### Runtime methods
-
-| Method | Return | Description |
+| Method | Returns | Description |
 | --- | --- | --- |
-| `background(WindowBackground)` | `Window &` | Replaces the background and releases the old draw resources; an empty configuration restores the theme background color; has no effect when window creation failed, the window was removed, or destruction was requested |
-| `backgroundMode()` | `WindowBackgroundMode` | Returns the mode actually in effect; returns `Content` after creation failure or removal |
+| `root(Widget &&tree)` | `void` | Mount widget tree in content area and fill it |
+| `title(const char *)` | `Window &` | Set title; `nullptr` for empty title |
+| `title(const LocalizedText &)` | `Window &` | Set localizable title; automatically updates when language changes |
+| `size(w, h)` | `Window &` | Set size; `h` is content area height |
+| `position(x, y)` | `Window &` | Set position |
+| `resizable(bool)` | `Window &` | Allow or disallow resizing |
+| `show()`, `hide()` | `void` | Show, hide |
+| `minimize()`, `maximize()`, `restore()` | `void` | Minimize, maximize, restore; desktop only |
+| `close()` | `void` | Close; destroyed after animation completes if close animation exists |
+| `onCloseRequest(handler, handle)` | `Window &` | Callback before close, parameter is `WindowCloseEvent &`; can bind multiple times |
+| `requestBack()` | `bool` | Execute a back operation; see [Back Request](/en/window/multi-window#back-request) |
+| `menu(items)` | `Window &` | Set menu bar; see [Application Menu Bar](/en/window/borderless#application-menu-bar) |
+| `background(WindowBackground)` | `Window &` | Change window background; `{}` restores theme background |
+| `backgroundMode()` | `WindowBackgroundMode` | Actual background mode in use |
+| `isShown()`, `isMaximized()`, `isResizable()`, `isBorderless()` | `bool` | Query window state |
 
-The background updates with theme, DPI, window size, and window animation, and does not change text opacity. Opaque widgets cover the window background in their area. The system compositor may stop displaying blur due to system settings or window state; `backgroundMode()` does not guarantee the blur is always visible.
+## Close Confirmation
 
-Switch to a transparent background at runtime, then restore the theme background:
+Call `cancel()` in the callback to prevent closing; call `close()` again after user confirmation:
 
 ```cpp
-window.background({.mode = WindowBackgroundMode::Transparent});
-WindowBackgroundMode active = window.backgroundMode();
-window.background({});
+window.onCloseRequest([](WindowCloseEvent &request) {
+  if (hasUnsavedChanges()) {
+    request.cancel();
+    showSaveDialog();
+  }
+});
 ```
 
-## Underlying objects
+If any callback calls `cancel()`, the window is kept.
 
-| Method | Return | Description |
+## Title Localization
+
+```cpp
+window.title(tr("app.window.title", "Settings"));
+```
+
+Language pack registration: see [Localization](/en/core/i18n).
+
+## Window Background
+
+```cpp
+auto &window = createWindow({
+  .title = "Editor",
+  .background = {.mode = WindowBackgroundMode::SystemBlur},
+});
+```
+
+| `WindowBackground` Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `image` | `BgImage` | `{}` | Background image, `Content` mode only; uses theme background color when empty |
+| `blur` | `Backdrop` | `{.opacity = 255}` | Blur of background image; radius in logical pixels; `HIYUI_NONE_INT` uses theme radius, `0` disables blur |
+| `overlay` | `Overlay` | `{}` | Color overlay on background; when not set, images and system blur use theme color; transparent mode does not apply overlay |
+| `mode` | `WindowBackgroundMode` | `Content` | Background mode |
+
+| `WindowBackgroundMode` Value | Description |
+| --- | --- |
+| `Content` | Theme background color or background image |
+| `Transparent` | Transparent, shows content behind the window; uses theme background color when unsupported |
+| `SystemBlur` | System blurs content behind the window; uses theme background color when unsupported |
+
+`Transparent` and `SystemBlur` are available on desktop only and ignore `image` and `blur`.
+
+| System | `SystemBlur` |
+| --- | --- |
+| Windows 10, 11 | Supported |
+| Windows 7 | Supported when Aero is enabled |
+| Windows 8, 8.1 | Not supported |
+| macOS | Supported |
+| Linux X11 | Available when compositor supports blur |
+| Linux Wayland | Not supported; transparent is available |
+
+System settings or window state may temporarily prevent blur from showing; `backgroundMode()` only indicates whether the request succeeded.
+
+Background image file paths are copied; when using image descriptors, pixel data must remain valid until the background is replaced or the window is destroyed.
+
+See [Constants and Sentinel Values](/en/core/constants) for sentinel values.
+
+## Low-Level Objects
+
+| Method | Returns | Description |
 | --- | --- | --- |
-| `display()` | `_lv_display_t *` | LVGL display |
-| `screenActive()` | `lv_obj_t *` | The active screen of this window, including pages not yet shown; returns `nullptr` after creation failure or removal |
-| `sdlWindow()` | `SDL_Window *` | SDL window; `nullptr` on non-SDL backends |
+| `display()` | `_lv_display_t *` | LVGL display object |
+| `screenActive()` | `lv_obj_t *` | LVGL screen object for this window; `nullptr` if window creation failed |
+| `sdlWindow()` | `SDL_Window *` | SDL window; `nullptr` for non-SDL backends |
+
+## Related Pages
+
+- [Borderless Windows](/en/window/borderless)
+- [Multi-Window](/en/window/multi-window)
+- [Application](/en/core/application)

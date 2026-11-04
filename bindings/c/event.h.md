@@ -131,6 +131,14 @@ HIYUI_API hiyui_event_code_t HIYUI_CALL hiyui_event_register(void)
 
 在 UI 线程分配自定义事件编号，在进程内保持有效，不重复使用。
 
+### hiyui_native_event_code
+
+```c
+HIYUI_API hiyui_event_code_t HIYUI_CALL hiyui_native_event_code(uint32_t native_code)
+```
+
+将当前 LVGL 实例的原生事件编号映射为 C 绑定编号；标准事件复用已有编号，自定义事件首次导入登记、重复导入返回相同编号；LV_EVENT_ALL 等订阅过滤值无效。
+
 ### hiyui_wdg_send_event
 
 ```c

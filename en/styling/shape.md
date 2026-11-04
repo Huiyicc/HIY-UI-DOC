@@ -4,41 +4,53 @@ title: Shape
 
 # Shape
 
-`Shape` is a copyable shape handle. After being attached to a widget, drawing is clipped by the shape mask and hit testing accepts only points inside the shape.
+Clip widget to circular, star-shaped, or other shapes. Area outside shape does not display and does not respond to clicks.
+
+```cpp
+Shape::Circle().attach(avatar.raw());
+```
 
 ## Built-in shapes
 
+| Shape | Description |
+| --- | --- |
+| `Circle()` | Circle, inscribed in widget |
+| `Ellipse()` | Ellipse, inscribed in widget |
+| `Rect()` | Rectangle, same size as widget |
+| `RoundRect(radius)` | Rounded rectangle, radius in pixels |
+| `Triangle()` | Triangle, apex pointing up |
+| `Diamond()` | Diamond |
+| `RegularPolygon(sides)` | Regular polygon |
+| `Star(points, innerRatio = 0.38f)` | Star; `innerRatio` is inner/outer radius ratio |
+| `Polygon(vertices)` | Custom polygon, vertices in `0`–`1` normalized coordinates, connected in order |
+
+## Combine
+
+| Method | Result |
+| --- | --- |
+| `Union(a, b)` | Union |
+| `Intersect(a, b)` | Intersection |
+| `Subtract(a, b)` | `a` minus `b` |
+
 ```cpp
-Shape circle = Shape::Circle();      // Inscribed in the widget rectangle
-Shape rounded = Shape::RoundRect(12); // Corner radius of 12 pixels
-Shape star = Shape::Star(5, 0.45f);   // Five-pointed star, inner/outer radius ratio 0.45
+Shape cutout = Shape::Subtract(Shape::RoundRect(16), Shape::Circle());
 ```
 
-`Ellipse` (inscribed), `Rect` (matching the widget size), `Triangle` (apex pointing up), `RegularPolygon(n)`, `Diamond`, and the custom `Polygon(vertices)` are also provided. `Polygon` vertices use `[0, 1]` normalized coordinates and connect in order into a closed outline.
+## Methods
 
-## Combination
-
-`Union`, `Intersect`, and `Subtract` compute the union, intersection, and difference of two shapes:
-
-```cpp
-// Ring, outer circle minus inner circle
-Shape ring = Shape::Subtract(Shape::Circle(), Shape::Circle());
-```
-
-## Attaching
-
-```cpp
-Shape::RoundRect(16).attach(card.raw());
-```
-
-The mask is generated automatically to follow the object size. `Shape::detach(obj)` removes the binding, and `Shape::isAttached(obj)` queries the attached state. The cache is regenerated when the object size or background style changes.
-
-## Queries
-
-| Method | Returns | Description |
+| Method | Return | Description |
 | --- | --- | --- |
-| `contains(nx, ny)` | `bool` | Point test; coordinates are `[0, 1]` normalized values |
-| `rasterize(mask, w, h)` | `void` | Outputs a `w × h` 8-bit mask with each byte in [0, 255] |
-| `valid()` | `bool` | Whether the shape is initialized |
+| `attach(obj)` | `void` | Apply to widget; auto-updates when widget size changes |
+| `Shape::detach(obj)` | `void` | Remove |
+| `Shape::isAttached(obj)` | `bool` | Whether applied |
+| `contains(nx, ny)` | `bool` | Whether point is inside shape, coordinates `0`–`1` |
+| `rasterize(mask, w, h)` | `void` | Output `w × h` byte mask, each byte `0`–`255` |
+| `Shape::rasterizeMask(obj, mask, w, h)` | `void` | Output mask of shape applied to widget |
+| `valid()` | `bool` | Whether shape is valid |
 
-`Shape::rasterizeMask(obj, mask, w, h)` outputs the mask of the shape attached to an object.
+`Shape` is copyable.
+
+## Related Pages
+
+- [Style](/en/styling/style)
+- [Custom Drawing](/en/widgets/custom-drawing)

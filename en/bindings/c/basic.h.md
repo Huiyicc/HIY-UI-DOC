@@ -50,6 +50,14 @@ HIYUI_API hiyui_widget_t *HIYUI_CALL hiyui_button_create(hiyui_widget_t *parent,
 HIYUI_API void HIYUI_CALL hiyui_button_set_text(hiyui_widget_t *btn, const char *text)
 ```
 
+### hiyui_button_set_text_overflow
+
+```c
+HIYUI_API void HIYUI_CALL hiyui_button_set_text_overflow(hiyui_widget_t *btn, hiyui_text_overflow_t value)
+```
+
+设置按钮文字溢出方式；NULL 或无效枚举值无操作。
+
 ### hiyui_button_set_icon
 
 ```c
@@ -137,6 +145,14 @@ HIYUI_API void HIYUI_CALL hiyui_icon_set_size(hiyui_widget_t *icon, uint32_t siz
 ```c
 HIYUI_API void HIYUI_CALL hiyui_icon_set_icon_style(hiyui_widget_t *icon, const hiyui_font_icon_style_t *style)
 ```
+
+### hiyui_icon_set_animated
+
+```c
+HIYUI_API void HIYUI_CALL hiyui_icon_set_animated(hiyui_widget_t *icon, hiyui_bool_t enabled)
+```
+
+Sets whether codepoint and style-axis switches morph; 0 = enabled by default. Disabling mid-flight jumps to the target bitmap.
 
 ### hiyui_icon_set_color
 

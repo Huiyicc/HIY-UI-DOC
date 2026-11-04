@@ -25,6 +25,7 @@ Common widget operations: size, style, events, tooltips
 | `HIYUI_TEXT_OVERFLOW_WRAP` = 0 |  |
 | `HIYUI_TEXT_OVERFLOW_ELLIPSIS` |  |
 | `HIYUI_TEXT_OVERFLOW_DOTS` |  |
+| `HIYUI_TEXT_OVERFLOW_CLIP` |  |
 
 ### hiyui_flex_flow_t
 
@@ -1115,6 +1116,14 @@ HIYUI_API struct _lv_obj_t *HIYUI_CALL hiyui_wdg_raw(hiyui_widget_t *w)
 ```
 
 Returns the underlying lv_obj_t pointer. Allows mixing raw LVGL API calls.
+
+### hiyui_native_wrap
+
+```c
+HIYUI_API hiyui_widget_t *HIYUI_CALL hiyui_native_wrap(struct _lv_obj_t *object)
+```
+
+Imports a native lv_obj_t pointer as a widget handle. Both are the same pointer and can be mixed in both directions. A NULL input returns a NULL handle.
 
 ### hiyui_debug_print_obj
 

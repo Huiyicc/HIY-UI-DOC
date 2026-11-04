@@ -8,6 +8,12 @@ title: "types.h"
 
 Base type definitions: export macros, opaque handles, callback types, enums, and sentinel values.
 
+## Macros
+
+### HIYUI_RADIUS_CIRCLE
+
+圆形圆角，半径为短边的一半。
+
 ## Enums
 
 ### hiyui_notify_t

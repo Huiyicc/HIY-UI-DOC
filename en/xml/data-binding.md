@@ -4,100 +4,108 @@ title: Resources, Data Binding and Commands
 
 # Resources, Data Binding and Commands
 
-`XmlContext` stores the string resources, styles, bindings, collections, menu resources, and commands of one XML usage domain. Copying an `XmlContext` shares the underlying state; the same context remains usable after a layout reload.
+`XmlContext` stores strings, styles, runtime data, list data, and event handlers used by XML UI. Copying `XmlContext` shares the same data; after reloading the layout you can continue to use it.
 
-## XML Resource Scope
+```cpp
+XmlContext context;
+context.setResource("title", "Playlist");
+context.setBinding("volume", "50");
+context.registerCommand("openSong", openSong, &state);
+```
 
-`String`, `Style`, and, when SDL3 is enabled, `ContextMenu` are resource elements and create no UI objects. A resource element must be a direct child of a widget and must declare a non-empty `id`.
+```xml
+<VBox xmlns="urn:hiyui:ui">
+  <Label text="{resource:title}"/>
+  <Slider value="{binding:volume}" twoWay="value"/>
+  <Button text="Open" onClick="openSong" commandParameter="track-01"/>
+</VBox>
+```
+
+## Expressions
+
+| Expression | Available Location | Value |
+|---|---|---|
+| `{resource:name}` | Ordinary attributes | String from resource, read once at creation |
+| `{binding:name}` | Bindable attributes, `commandParameter` | Runtime data, auto-update on change |
+| `{i18n:id\|source}` | Bindable string attributes | Translation for current language |
+| `{collection:name}` | `Repeater.items` | List data |
+| `{item:field}` | Inside `ItemTemplate` | Current list item field |
+| `{item:index}` | Inside `ItemTemplate` | Current item index, 0-based |
+
+Multiple expressions can be mixed in string attributes:
+
+```xml
+<Label text="{resource:title} · Total {binding:count} items"/>
+```
+
+Rules:
+
+- Non-string attributes accept only one complete expression: `value="{binding:volume}"` works, `value="1{binding:volume}"` does not.
+- Use `{{` and `}}` for literal braces.
+- Missing resource: error `UnknownResource`. Missing binding: warning `UnknownBinding`; then `setBinding` takes effect.
+
+## Resources
+
+Resources are written inside a component as direct child elements and must have a non-empty `id`:
 
 ```xml
 <VBox xmlns="urn:hiyui:ui" gap="8">
   <String id="title" value="Playlist"/>
-  <Style id="section" bg="Surface" radius="8" padH="12" padV="8"
-         shadowBlur="2" shadowColor="#000000" shadowOpacity="18"
-         shadowBottom="true" shadowPlacement="Inset">
+  <Style id="section" bg="Surface" radius="8" padH="12" padV="8">
     <State name="Hovered" bg="SurfaceVariant"/>
   </Style>
 
   <Label text="{resource:title}"/>
-  <HBox style="section">
-    <Label text="Content"/>
-  </HBox>
+  <HBox style="section"><Label text="Content"/></HBox>
 </VBox>
 ```
 
-The direct resources of a widget apply to all of its non-resource child elements; declaration order does not affect references. An inner widget can declare a resource with the same name; an inner declaration overrides the outer declaration. When a name is not found in the XML scope, the lookup continues with the resources in `XmlContext`. Resource `id` values within the same scope stay unique across resource types.
-
-The `value` of a `String` is the text referenced by `{resource:name}` expressions. The normal state of a `Style` uses element attributes; other states use `State` child elements.
-
-| `Style` Attribute | Value |
+| Element | Purpose |
 |---|---|
-| `bg`, `color`, `borderColor`, `shadowColor`, `gradientFrom`, `gradientTo`, `backdropTint` | Fixed color or theme role |
-| `fontSize` | Integer greater than 0 |
-| `radius`, `padH`, `padV`, `marginH`, `marginV`, `borderWidth`, `shadowBlur` | Integer greater than or equal to 0 |
-| `shadowOffsetX`, `shadowOffsetY` | Integer |
-| `lineHeight` | Number from `0.5` to `4` |
-| `opacity`, `shadowOpacity`, `gradientFromOpacity`, `gradientToOpacity`, `gradientMainStop`, `gradientGradStop`, `backdropOpacity`, `backdropTintOpacity` | `0` to `255` |
-| `backdropBlurRadius` | `0` to `254` |
-| `shadowTop`, `shadowRight`, `shadowBottom`, `shadowLeft` | Boolean |
-| `shadowPlacement` | `Outer` or `Inset` |
-| `gradientDir` | `None`, `Vertical`, or `Horizontal` |
-| `transition` | Milliseconds, greater than or equal to 0 |
+| `String` | Text; `value` is content |
+| `Style` | Named style; widget references with `style="id"` |
+| `ContextMenu` | Context menu; see [Menu Resources](#menu-resources) |
 
-When none of the four shadow edge attributes is declared, the shadow applies to all edges by default. After any one of them is declared, the four attributes jointly determine the active edges, and undeclared edges are treated as `false`.
+Lookup rules:
 
-`State.name` accepts `Hovered`, `Pressed`, `Focused`, `Checked`, or `Disabled`. The remaining style attributes are the same as `Style`, but `State` does not support `backdropTint`, `backdropOpacity`, `backdropTintOpacity`, and `backdropBlurRadius`. Colors that use theme roles are re-resolved on runtime theme changes.
+- Resources are visible to all descendants of the component they belong to, regardless of declaration order.
+- Inner resources with the same name override outer ones.
+- When not found in XML, lookup proceeds to resources registered in `XmlContext`.
+- Resource `id` must be unique at the same level, even across different types.
 
-C++ can also register global resources and styles on the context:
+Register global resources in C++:
 
 ```cpp
 context.setResource("title", "Settings");
-context.setStyle("section", {
-    .normal = {.radius = 8, .padH = 12, .padV = 8},
-});
+context.setStyle("section", {.normal = {.radius = 8, .padH = 12, .padV = 8}});
 ```
 
-## Attribute Expressions
+### Style Attributes
 
-| Expression | Allowed Location | Result |
-|---|---|---|
-| `{resource:name}` | Ordinary widget attributes | The string in the current resource scope |
-| `{binding:name}` | Attributes marked as bindable, and `commandParameter` | The runtime value in the context |
-| `{i18n:id\|source}` | A complete bindable string attribute | The translation for the current language; resolved by the internationalization fallback rules when missing |
-| `{collection:name}` | `Repeater.items` | The named collection |
-| `{item:field}` | `ItemTemplate` widget tree | A field of the current collection item |
-| `{item:index}` | `ItemTemplate` widget tree | The zero-based index of the current item |
+| Attribute | Values |
+|---|---|
+| `bg`, `color`, `borderColor`, `shadowColor`, `gradientFrom`, `gradientTo`, `backdropTint` | Color or theme role |
+| `fontSize` | Integer greater than 0 |
+| `radius`, `padH`, `padV`, `marginH`, `marginV`, `borderWidth`, `shadowBlur` | Integer >= 0 |
+| `shadowOffsetX`, `shadowOffsetY` | Integer |
+| `lineHeight` | `0.5`–`4` |
+| `opacity`, `shadowOpacity`, `gradientFromOpacity`, `gradientToOpacity`, `gradientMainStop`, `gradientGradStop`, `backdropOpacity`, `backdropTintOpacity` | `0`–`255` |
+| `backdropBlurRadius` | `0`–`254` |
+| `shadowTop`, `shadowRight`, `shadowBottom`, `shadowLeft` | Boolean; shadow on all sides by default; if any one is set, unset sides are `false` |
+| `shadowPlacement` | `Outer` or `Inset` |
+| `gradientDir` | `None`, `Vertical`, `Horizontal` |
+| `transition` | Duration in milliseconds |
 
-resource, binding, and item expressions can be combined in string attributes:
+`State` child elements set styles for other states; `name` is one of `Hovered`, `Pressed`, `Focused`, `Checked`, or `Disabled`. `State` does not support attributes starting with `backdrop`.
 
-```xml
-<Label xmlns="urn:hiyui:ui"
-       text="{resource:title} · {binding:count} items"/>
-```
+Notes:
 
-Non-string attributes accept only one complete expression. For example, `value="{binding:volume}"` is valid and `value="1{binding:volume}"` is invalid. Literal braces use &#123;&#123; and &#125;&#125;.
+- Colors using theme roles auto-update on theme change.
+- Size attributes auto-update on DPI change.
+- Fields modified after loading via `bg()`, `style()` etc. retain their modified values across theme changes.
+- If `Style` has no `transition`, the widget's existing transition animation is cleared. When theme animation is disabled, transitions complete immediately.
 
-Resource and item expressions are evaluated when the widget is created. A binding expression keeps its subscription and re-evaluates the whole attribute when any referenced value changes. A missing resource produces the `UnknownResource` error; a missing binding produces the `UnknownBinding` warning, after which calling `setBinding` supplies a value to the existing subscription.
-
-## Internationalization Expressions
-
-`{i18n:id|source}` uses a non-empty message ID and source text. Register language packs before loading a layout; after `setLocale()` is called, bound attributes are updated, and subscriptions are removed when the widget is destroyed.
-
-The following label, button, and input placeholder texts use internationalization expressions.
-
-```xml
-<VBox xmlns="urn:hiyui:ui">
-  <Label text="{i18n:app.title|Settings}"/>
-  <Button text="{i18n:app.save|Save}"/>
-  <Input placeholder="{i18n:app.search|Search}"/>
-</VBox>
-```
-
-The expression must occupy the entire bindable string attribute; it cannot be combined with literal text, other expressions, or nested braces, and named parameters and plurals are not supported. For texts that take parameters, set them through the C++ or C text binding APIs. An internationalization expression cannot be a `twoWay` target and cannot be used on resource attributes, which disallow binding.
-
-Adding the XML files or their directories to `target_link_i18n(app SOURCES ...)`, or passing them to `scripts/i18n.py extract --sources`, extracts all texts before pages are created. For language pack format and embedded or external loading, see [Internationalization](/en/core/i18n).
-
-## Runtime Binding
+## Runtime Data
 
 ```cpp
 context.setBinding("volume", "50");
@@ -105,76 +113,96 @@ context.setBinding("count", "3");
 ```
 
 ```xml
-<VBox xmlns="urn:hiyui:ui">
-  <Slider value="{binding:volume}"/>
-  <Label text="Volume {binding:volume}, {binding:count} items"/>
-</VBox>
+<Slider value="{binding:volume}"/>
+<Label text="Volume {binding:volume}, {binding:count} items"/>
 ```
 
-When a widget is destroyed, its subscriptions are removed automatically. `XmlAttributeSpec.bindable` on a widget field or attached attribute decides whether binding is allowed. The common bindable attributes are `hidden`, `enabled`, `scrollable`, `opacity`, and `flex`.
+All widgets support binding `hidden`, `enabled`, `scrollable`, `opacity`, `flex`. Other attributes depend on widget registration.
 
-`updateBinding` validates all valid targets first. If any target fails validation, the new value is not stored and no setter is called. After validation passes, targets are applied one by one; `targetCount` is the number of valid targets and `updatedCount` is the number applied successfully. `ApplyFailed` means a setter rejected a value that had already passed validation; targets that were already updated are not rolled back. `setBinding` returns whether this update succeeded, and `lastBindingUpdateResult` returns the full result of the most recent synchronous update.
+| Method | Returns | Description |
+|---|---|---|
+| `setBinding(name, value)` | `bool` | Set value and update all bound widgets |
+| `updateBinding(name, value)` | `XmlBindingUpdateResult` | Same as above, return detailed result |
+| `lastBindingUpdateResult()` | `XmlBindingUpdateResult` | Result of most recent update |
 
-When `setBinding` or `updateBinding` is called again while a binding update is in progress, requests are queued in call order. A `BindingError` is produced when the queue exceeds its internal limit.
+Update execution:
 
-## Two-Way Binding
+1. Check all bound widgets can accept the new value; if any widget rejects it, no changes are made.
+2. After checks pass, apply to each widget. If a widget fails, result is `ApplyFailed`; already-updated widgets are not reverted.
+3. `targetCount` is the number of widgets participating in the update; `updatedCount` is the number successfully updated.
 
-The value of `twoWay` is the attribute name on the current widget to write back to. The target attribute must be a single complete binding expression, and the widget must register `valueKind` and `valueReader` for its current value.
+If `setBinding` is called again during an update, calls are queued in order. Bindings are automatically removed when a widget is destroyed.
+
+### Two-Way Binding
+
+`twoWay` specifies the attribute name to write back; when the user operates the widget, the new value is written back to the binding:
 
 ```xml
-<Slider xmlns="urn:hiyui:ui"
-        value="{binding:volume}"
-        twoWay="value"/>
+<Slider value="{binding:volume}" twoWay="value"/>
 ```
 
-When the widget raises a value-changed event, the current value is written back to `volume`, and other subscriptions of the same binding update accordingly. When any target rejects the new value, the context keeps the old value and the widget that triggered the update is restored to the context's current value; the failure is returned by `lastBindingUpdateResult()`.
+Rules:
 
-`twoWay` specifies one attribute. Interpolated expressions, widgets without a value reader, and non-bindable attributes cannot be two-way targets.
+- Target attribute must be a single complete `{binding:...}` expression; the widget must support reading that attribute's value.
+- If the new value is rejected by other bound widgets, the binding keeps the old value and the widget displays the old value again.
 
-## Collection and Repeater
+## Internationalization
 
-Each collection item consists of named string fields. Field names cannot be empty or duplicated, and `index` is a reserved name.
+```xml
+<Label text="{i18n:app.title|Settings}"/>
+<Input placeholder="{i18n:app.search|Search}"/>
+```
+
+After calling `setLocale()` text automatically updates.
+
+Rules:
+
+- Expression must be the entire attribute value; cannot be mixed with other text or expressions.
+- Parameters and plurals not supported; use C++ binding for complex text.
+- Cannot be used for `twoWay`.
+
+Add XML files or directories to `target_link_i18n(app SOURCES ...)` to auto-extract strings during build. See [Internationalization](/en/core/i18n).
+
+## List Data
 
 ```cpp
-const XmlCollectionField first[] = {
-    {"id", "track-01"}, {"title", "Night Drive"}};
-const XmlCollectionField second[] = {
-    {"id", "track-02"}, {"title", "After Rain"}};
-const XmlCollectionItem songs[] = {
-    {first, std::size(first)}, {second, std::size(second)}};
+const XmlCollectionField first[] = {{"id", "track-01"}, {"title", "Night Drive"}};
+const XmlCollectionField second[] = {{"id", "track-02"}, {"title", "After Rain"}};
+const XmlCollectionItem songs[] = {{first, std::size(first)}, {second, std::size(second)}};
 
-XmlCollectionUpdateResult result = context.setCollection("playlist", songs);
+context.setCollection("playlist", songs);
 ```
 
-`Repeater` uses the layout attributes of VBox and requires one `items` attribute and one `ItemTemplate`. The template must contain a single widget root node.
-
 ```xml
-<Repeater xmlns="urn:hiyui:ui"
-          items="{collection:playlist}" gap="8" fill="width">
+<Repeater xmlns="urn:hiyui:ui" items="{collection:playlist}" gap="8" fill="width">
   <ItemTemplate>
-    <Button text="{item:index}. {item:title}"
-            commandParameter="{item:id}"
-            onClick="openSong"/>
+    <Button text="{item:index}. {item:title}" commandParameter="{item:id}" onClick="openSong"/>
   </ItemTemplate>
 </Repeater>
 ```
 
-The template widget tree cannot declare `id` and cannot nest `Repeater`. A `Repeater` can declare direct resources before its `ItemTemplate`; these resources are visible to every template instance. When the collection is not yet registered, the Repeater is created with an empty collection and produces the `UnknownBinding` warning; setting a collection with the same name afterwards creates the corresponding items.
+`Repeater` layout properties are the same as `VBox`. Only one root widget allowed inside `ItemTemplate`.
 
-| Method | Result |
+| Method | Description |
 |---|---|
-| `setCollection` | Replaces the complete collection |
-| `appendCollectionItem` | Appends one item at the end |
-| `insertCollectionItem` | Inserts one item at the given index |
-| `replaceCollectionItem` | Replaces the item at the given index |
-| `removeCollectionItem` | Removes the item at the given index |
-| `clearCollection` | Clears the collection; creates an empty collection when it does not exist |
+| `setCollection(name, items)` | Replace all data |
+| `appendCollectionItem` | Append at end |
+| `insertCollectionItem` | Insert at position |
+| `replaceCollectionItem` | Replace at position |
+| `removeCollectionItem` | Remove at position |
+| `clearCollection` | Clear; create empty list if not exists |
 
-Each update first creates candidate content for every valid Repeater. If any candidate fails to be created, the original collection and all existing Repeaters stay unchanged. `XmlCollectionUpdateResult.itemCount` is the item count after success, and `updatedRepeaterCount` is the number of Repeaters committed in this update.
+Rules:
 
-## Commands and Parameters
+- Field names cannot be empty, cannot duplicate, and cannot be named `index`.
+- Widgets in template cannot have `id`, cannot nest `Repeater`.
+- `Repeater` can declare resources before `ItemTemplate`; all items can use them.
+- Unregistered collection data: `Repeater` displays as empty with warning `UnknownBinding`.
+- Update: first generate new content; if any `Repeater` fails, data and UI remain unchanged. `itemCount` is items after successful update; `updatedRepeaterCount` is updated `Repeater` count.
 
-The `onClick`, `onPress`, `onLongPress`, and `onChange` attributes reference named commands.
+## Commands
+
+`onClick`, `onPress`, `onLongPress`, `onChange` values are command names:
 
 ```cpp
 void openSong(const XmlCommandEvent &event, void *userData) {
@@ -183,24 +211,22 @@ void openSong(const XmlCommandEvent &event, void *userData) {
     state->open(event.value.string);
 }
 
-XmlContextRegistration command =
-    context.registerCommand("openSong", openSong, &state);
+XmlContextRegistration command = context.registerCommand("openSong", openSong, &state);
 ```
 
-```xml
-<Button xmlns="urn:hiyui:ui"
-        text="Open"
-        onClick="openSong"
-        commandParameter="track-01"/>
-```
+| `event.value` | Condition |
+|---|---|
+| `String` | `commandParameter` is set |
+| Widget current value | No `commandParameter`; widget supports value read |
+| `None` | Other cases |
 
-When `commandParameter` is not set, the event value comes from the `valueReader` registered by the widget; when no reader is registered it is `None`. With a parameter set, the event value is `String`. The parameter allows string interpolation and resource, binding, and item expressions; binding reads the current value when the event fires.
+`commandParameter` can contain expressions; `{binding:...}` is read when the event fires.
 
-An unregistered command produces the `UnknownHandler` warning and the command name is kept. Registering a command with the same name afterwards makes existing widgets respond to events. After a command is unregistered, later events from existing widgets no longer call it.
+Missing command: warning `UnknownHandler`; registering a command with the same name takes effect. After unregistration it is no longer called.
 
 ## Menu Resources
 
-Menu XML is available only when `LV_USE_SDL3` is enabled. `ContextMenu` is a resource element and can be referenced by the `contextMenu` attribute of any widget or by a top-level `MenuBar` item.
+Available on SDL backend only. `ContextMenu` is a resource; widgets reference via `contextMenu` attribute:
 
 ```xml
 <VBox xmlns="urn:hiyui:ui">
@@ -210,33 +236,24 @@ Menu XML is available only when `LV_USE_SDL3` is enabled. `ContextMenu` is a res
     <Item text="Exit" disabled="true"/>
   </ContextMenu>
 
-  <MenuBar>
-    <Item text="File" contextMenu="fileMenu"/>
-  </MenuBar>
+  <MenuBar><Item text="File" contextMenu="fileMenu"/></MenuBar>
   <Box contextMenu="fileMenu"/>
 </VBox>
 ```
 
-Menu items support `text`, `shortcut`, `iconCodepoint`, `separator`, `disabled`, `onClick`, and recursive `Item`. `ContextMenu.mode` accepts `Inline` or `Window`. Application-side menus can be registered through `registerMenuResource` and referenced with the same resource name.
+| `Item` Attribute | Description |
+|---|---|
+| `text` | Text |
+| `shortcut` | Shortcut hint |
+| `iconCodepoint` | Icon |
+| `separator` | Separator line |
+| `disabled` | Disabled |
+| `onClick` | Command name |
 
-## Whole-Tree Replacement
-
-`XmlReloadHost` reuses the `XmlContext` passed at construction across loads. On a successful load it commits the candidate tree and destroys the old root tree; on a failed load it destroys the candidate tree and keeps the current tree.
-
-```cpp
-XmlReloadHost host(parent, context);
-host.reloadFromFile("ui/panel.xml");
-
-context.updateBinding("volume", "75");
-host.reloadFromFile("ui/panel.xml");
-```
-
-Whole-tree replacement does not keep widget instance state. Resources, styles, bindings, collections, menu resources, and commands in the context remain valid after a successful replacement.
+`Item` can nest to form submenus. `mode` is `Inline` or `Window`. Menus registered in C++ via `registerMenuResource` can also be referenced by name.
 
 ## Related Pages
 
 - [XML Layout Quick Start](/en/xml/quick-start)
 - [Custom XML Widgets](/en/xml/custom-widget)
-- [Schema and Offline Validation](/en/xml/schema-tools)
-- [C Binding and XML Registration](/en/xml/c-binding)
 - [Internationalization](/en/core/i18n)

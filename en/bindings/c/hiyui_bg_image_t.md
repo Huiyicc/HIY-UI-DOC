@@ -43,3 +43,51 @@ uint8_t recolor_opa
 ```c
 int tiled
 ```
+
+### width
+
+```c
+hiyui_box_length_t width
+```
+
+### height
+
+```c
+hiyui_box_length_t height
+```
+
+### position_x
+
+```c
+hiyui_box_length_t position_x
+```
+
+### position_y
+
+```c
+hiyui_box_length_t position_y
+```
+
+### repeat
+
+```c
+hiyui_bg_image_repeat_t repeat
+```
+
+### origin
+
+```c
+hiyui_bg_image_origin_t origin
+```
+
+### logical_size
+
+```c
+hiyui_bool_t logical_size
+```
+
+### clear
+
+```c
+hiyui_bool_t clear
+```

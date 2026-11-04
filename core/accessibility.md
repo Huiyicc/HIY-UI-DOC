@@ -1,74 +1,10 @@
+---
+title: 无障碍
+---
+
 # 无障碍
 
-`AccessibilityRole` 描述组件对系统无障碍服务提供的语义，`AccessibilityProps` 覆盖组件自动提供的无障碍信息。组件在 `init()` 时自动挂接角色与名称来源，应用代码为图标按钮等无文本控件补充显式名称。
-
-## 头文件
-
-```cpp
-#include <hiyui/accessibility/accessibility.h>
-```
-
-## 平台后端
-
-| 平台与后端 | 默认值 | 系统服务 |
-| --- | --- | --- |
-| Windows + SDL | `ON` | UI Automation，讲述人与 NVDA |
-| macOS + SDL | `ON` | NSAccessibility，VoiceOver |
-| Linux + SDL | `ON` | AT-SPI2 D-Bus，Orca |
-| 其他组合 | `OFF` | 无系统后端，开启时 CMake 报错 |
-
-`accessibilitySupported()` 返回当前构建是否包含系统无障碍后端，返回 `true` 不表示读屏器已开启。
-
-## 角色表
-
-| 值 | 语义 | 自动挂接的组件 |
-| --- | --- | --- |
-| `Window` | 窗口根节点 | 每个窗口 |
-| `Group` | 语义容器 | Box、Card、WindowFrame、Menu 子菜单等容器 |
-| `Text` | 静态文本 | Label、Terminal、RichInput |
-| `Button` | 可激活按钮 | Button、ToolBar 按钮、TitleBar 窗口按钮 |
-| `Checkbox` | 复选框 | Checkbox |
-| `Radio` | 单选项 | Radio、Segmented 选项 |
-| `Switch` | 开关 | Switch |
-| `Slider` | 滑杆 | Slider |
-| `Progress` | 进度指示 | Progress |
-| `Edit` | 文本输入 | Input、FloatLabelInput |
-| `ComboBox` | 下拉选择，支持展开与收起动作 | Dropdown 及其弹出选项 |
-| `Tab` | 页签，携带选中状态 | Tabs 与 TabsEx 的页签 |
-| `MenuItem` | 菜单项，父项携带展开状态 | Menu、MenuBar、ContextMenu |
-| `TreeItem` | 树节点，携带展开与选中状态 | Tree |
-| `ListItem` | 列表行，携带选中状态 | List |
-| `Image` | 图片或图形，无文本语义 | Image、Icon、Avatar、Chart 系、Spin |
-| `Dialog` | 对话框面板 | MessageBox、ConfirmDialog、PopupPanel |
-| `Table` | 表格容器，携带行列数与列标题 | Table |
-| `Cell` | 表格行，携带行号与整行文本 | Table 数据行 |
-
-## Props 参数表
-
-`AccessibilityProps` 字段见下表，经 `accessibility(props)` 链式方法应用。
-
-| 字段 | 类型 | 默认值 | 说明 |
-| --- | --- | --- | --- |
-| `name` | `const char *` | `nullptr` | 显式名称；`nullptr` 使用关联标签或组件自身名称 |
-| `description` | `const char *` | `nullptr` | 补充说明；`nullptr` 清除显式说明 |
-| `automationId` | `const char *` | `nullptr` | 应用指定的标识，不随显示语言变化 |
-| `decorative` | `bool` | `false` | 省略自身语义，保留独立子组件的语义 |
-
-## 运行时方法表
-
-| 方法 | 返回 | 说明 |
-| --- | --- | --- |
-| `accessibilityName(const char *)` / `accessibilityName(const LocalizedText &)` | `Widget &` | 设置无障碍名称；`LocalizedText` 随语言更新 |
-| `accessibilityDescription(const char *)` / `accessibilityDescription(const LocalizedText &)` | `Widget &` | 设置无障碍说明 |
-| `accessibilityRole(role, group)` | `Widget &` | 覆盖角色及选择组，保留显式名称 |
-| `accessibilityChanged()` | `Widget &` | 通知系统重新读取内容 |
-| `labelledBy(ref)` | `Widget &` | 使用引用目标的文本作为名称来源 |
-
-方法在未启用系统后端或组件未初始化时无操作；绑定复制文案，组件销毁时自动解除。
-
-## 最小示例
-
-为图标按钮设置随语言变化的无障碍名称。
+让读屏软件能读出组件的名称、类型和状态。大多数组件会自动提供这些信息，只有图标按钮这类没有文字的组件需要补充名称。
 
 ```cpp
 Button({.iconCodepoint = HIYUI_ICON_SETTINGS})
@@ -77,7 +13,36 @@ Button({.iconCodepoint = HIYUI_ICON_SETTINGS})
     .onClick(openSettings);
 ```
 
-以另一个组件的文本作为名称来源。
+头文件为 `<hiyui/accessibility/accessibility.h>`，`<hiyui/hiyui.h>` 已包含。
+
+## 平台支持
+
+构建选项 `HIYUI_ENABLE_ACCESSIBILITY` 控制是否编入系统无障碍支持。
+
+| 平台 | 默认值 | 系统服务 |
+| --- | --- | --- |
+| Windows + SDL | `ON` | UI Automation，可配合讲述人、NVDA |
+| macOS + SDL | `ON` | NSAccessibility，可配合 VoiceOver |
+| Linux + SDL | `ON` | AT-SPI2，可配合 Orca |
+| 其他 | `OFF` | 不支持；设为 `ON` 时 CMake 报错 |
+
+`accessibilitySupported()` 返回当前构建是否编入了无障碍支持。返回 `true` 不代表读屏软件已经打开。不支持的平台上，下面的方法都不起作用。
+
+## 运行时方法表
+
+| 方法 | 返回 | 说明 |
+| --- | --- | --- |
+| `accessibilityName(text)` | `Widget &` | 设置名称；传入 `tr()` 的结果时随语言切换 |
+| `accessibilityDescription(text)` | `Widget &` | 设置补充说明；传入 `tr()` 的结果时随语言切换 |
+| `labelledBy(ref)` | `Widget &` | 使用另一个组件的文字作为名称 |
+| `accessibility(props)` | `Widget &` | 一次设置多项，见下表 |
+| `accessibilityRole(role, group = 0)` | `Widget &` | 修改组件类型；已设置的名称保留 |
+| `accessibilityChanged()` | `Widget &` | 内容变化后通知读屏软件重新读取 |
+
+- 组件未初始化时，这些方法不起作用。
+- 文字在设置时复制。组件销毁后，相关设置自动解除。
+
+用标签的文字作为输入框的名称：
 
 ```cpp
 Label label;
@@ -86,15 +51,53 @@ Input input;
 input.init(box).labelledBy(label.ref());
 ```
 
-## 行为细节
+## AccessibilityProps
 
-- 展开类动作：Dropdown、Menu 父项与 Tree 节点支持读屏器触发展开与收起；Tabs、List、Table 行与 Tree 节点支持选择动作，选择结果通过状态变化事件播报。
-- 表格：Table 容器向读屏器提供行列数、列标题与行选择接口；单元格为自绘内容，读屏器按行导航并播报整行文本。
-- Linux：角色名称与 `GetLocale` 跟随 `setLocale()` 设置的语言；组件激活时发出状态事件供读屏器播报。
-- 嵌入式与其他后端不包含系统无障碍实现，`accessibilitySupported()` 返回 `false`，全部方法为无操作。
+| 字段 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| `name` | `const char *` | `nullptr` | 名称；`nullptr` 时使用关联标签或组件自身的文字 |
+| `description` | `const char *` | `nullptr` | 补充说明；`nullptr` 清除说明 |
+| `automationId` | `const char *` | `nullptr` | 自动化测试用的标识，不随语言变化 |
+| `decorative` | `bool` | `false` | 设为 `true` 时读屏软件跳过该组件，其中有独立含义的子组件仍会读出 |
+
+## 组件类型
+
+组件初始化时自动设置类型，一般不需要修改。
+
+| `AccessibilityRole` 值 | 自动使用的组件 |
+| --- | --- |
+| `Window` | 窗口 |
+| `Group` | Box、Card、WindowFrame、子菜单等容器 |
+| `Text` | Label、Terminal、RichInput |
+| `Button` | Button、ToolBar 按钮、TitleBar 窗口按钮 |
+| `Checkbox` | Checkbox |
+| `Radio` | Radio、Segmented 选项 |
+| `Switch` | Switch |
+| `Slider` | Slider |
+| `Progress` | Progress |
+| `Edit` | Input、FloatLabelInput |
+| `ComboBox` | Dropdown 及其选项 |
+| `Tab` | Tabs、TabsEx 的标签页 |
+| `MenuItem` | Menu、MenuBar、ContextMenu 的菜单项 |
+| `TreeItem` | Tree 节点 |
+| `ListItem` | List 行 |
+| `Image` | Image、Icon、Avatar、图表、Spin |
+| `Dialog` | MessageBox、ConfirmDialog、PopupPanel |
+| `Table` | Table |
+| `Cell` | Table 数据行 |
+
+## 读屏软件可以执行的操作
+
+| 组件 | 操作 |
+| --- | --- |
+| Dropdown、Menu 父项、Tree 节点 | 展开、收起 |
+| Tabs、List、Table 行、Tree 节点 | 选中，选中后读出新状态 |
+| Table | 读出行数、列数和列标题；按行浏览，每次读出整行文字 |
+
+在 Linux 上，读屏软件读出的组件类型名称跟随 `setLocale()` 设置的语言。
 
 ## 相关页面
 
-- [Widget 提示与无障碍文案](/core/widget#提示与无障碍文案)
-- [无障碍构建](/guide/quick-start#无障碍构建)
+- [Widget · 提示与无障碍文案](/core/widget#提示与无障碍文案)
 - [国际化](/core/i18n)
+- [编译参数](/build/options)

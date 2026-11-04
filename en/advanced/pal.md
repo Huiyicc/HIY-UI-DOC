@@ -4,43 +4,81 @@ title: Platform Abstraction Layer
 
 # Platform Abstraction Layer
 
-The PAL wraps display, input, clipboard, the run loop, and platform capabilities.
+PAL unifies display, input, clipboard, file I/O, and DPI across platforms. Header: `<hiyui/platform/pal.h>`.
+
+```cpp
+if (pal::caps().hasWindowManager) showWindowButtons();
+pal::setClipboardText("Copied");
+int px = scaled(16);   // 16 logical pixels to screen pixels
+```
 
 ## Backends
 
-The platform backend is selected by `HIYUI_BACKEND`, and the rendering method by `HIYUI_RENDER_BACKEND`. OpenGL is a rendering path, not a standalone operating system platform backend.
+Use `HIYUI_BACKEND` to choose the platform, and `HIYUI_RENDER_BACKEND` to choose rendering (software, OpenGL ES, etc.).
 
-| Backend | Targets and boundaries |
-|---|---|
-| `SDL` | Windows, Linux, macOS, and Android; window and input capabilities vary with the target platform |
-| `FBDEV` | Linux framebuffer/evdev; only AUTO or SW rendering is allowed, bitmap fonts are used by default |
-| `EMSCRIPTEN` | Browser host; environment capabilities that are not provided remain unknown |
-| `EMBEDDED` | MCU/RTOS integration is incomplete; configuration fails with an error and requires a toolchain, board environment, PAL, display/input, and font resources |
-| `CUSTOM` | The integrator provides the platform implementation; this option does not mean an MCU/RTOS backend is available |
+| Backend | Platforms |
+| --- | --- |
+| `SDL` | Windows, Linux, macOS, Android |
+| `FBDEV` | Linux framebuffer with evdev input; software rendering only, bitmap fonts by default |
+| `EMSCRIPTEN` | Browser |
+| `CUSTOM` | Custom platform interface |
+| `EMBEDDED` | MCU/RTOS, not yet available; configuration fails if selected |
 
-For dependencies and configuration constraints, see [Build Options](/en/build/options).
+See [Build Options](/en/build/options) for dependencies and configuration.
 
 ## Interface
 
-| Function | Result |
-| --- | --- |
-| `pal::display()` | The current `DisplayBackend` |
-| `pal::input()` | The current `InputBackend` |
-| `pal::caps()` | A `SystemCaps` capability snapshot |
-| `pal::run()` | Platform event loop; repeatedly calls the given callback and exits when the callback returns false |
-| `pal::setClipboardText()` | Writes the UTF-8 clipboard; silently ignored on platforms without support |
-| `pal::getClipboardText()` | Reads the UTF-8 clipboard; returns an empty string when unsupported or when the content is empty |
+| Function | Return | Description |
+| --- | --- | --- |
+| `pal::display()` | `DisplayBackend &` | Current display backend |
+| `pal::input()` | `InputBackend &` | Current input backend |
+| `pal::caps()` | `SystemCaps` | Platform capabilities |
+| `pal::run(tick)` | `void` | Main loop; repeatedly calls `tick`, exits when `tick` returns `false` |
+| `pal::setClipboardText(text)` | `void` | Write to clipboard (UTF-8); does nothing if unsupported |
+| `pal::getClipboardText()` | `std::string` | Read from clipboard; returns empty string if unsupported or empty |
+| `pal::readFileBytes(path, out, maxBytes)` | `bool` | Read file; reads only first part if over `maxBytes`; returns `false` on failure |
+| `pal::writeFileBytes(path, data, size)` | `bool` | Write and overwrite file; returns `false` on failure |
 
-## Capability queries
+`Application` already calls `pal::run()`, so apps usually do not call it directly.
 
-`SystemCaps` contains filesystem, GPU, touch, window manager, render backend, screen size, and DPI. Window transparency capability is queried through `DisplayBackend::surfaceCapabilities()`.
+## Platform Capabilities
 
-Check the corresponding capabilities and function pointers before calling platform-specific features. The FBDEV and Emscripten backends have no window manager and provide no desktop operations such as minimize or maximize.
+`SystemCaps` fields:
 
-Page layout queries the local content size, the safe area of the owning window, and input capabilities through `layoutEnvironment(widget)`, and subscribes to changes through `onEnvironmentChange()`. Unreported capabilities stay `Unknown`; when the safe area or keyboard occlusion is unknown, avoidance must not be treated as complete. For fields, units, and validity, see [Responsive Layout](/en/core/responsive).
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `hasFilesystem` | `bool` | `true` | Can access files |
+| `hasGpu` | `bool` | `false` | Supports GPU acceleration |
+| `hasTouch` | `bool` | `false` | Has touch input |
+| `hasWindowManager` | `bool` | `true` | Has desktop window manager |
+| `renderBackend` | `RenderBackend` | `Software` | Current rendering method |
+| `defaultDpi` | `int` | `96` | Default DPI |
+| `screenWidth` | `int` | `800` | Screen width in pixels |
+| `screenHeight` | `int` | `600` | Screen height in pixels |
+| `dpiScale` | `float` | `1.0f` | Device pixel ratio |
+
+- FBDEV and browser have no window manager; cannot minimize or maximize windows.
+- Window transparency, system blur, and other capabilities are queried via `pal::display().surfaceCapabilities`. This is a function pointer; `nullptr` if unsupported. Check before calling.
+- For layout: content size, usable area, and input method use [`layoutEnvironment()`](/en/core/responsive#environment-query).
 
 ## Scaling
 
-`systemDpiScale()` is the system DPI (system DPI divided by 96), `uiScale()` is the application screen adaptation, and `dpiScale()` is their product. `scaled()` and `scaledF()` convert logical sizes to canvas sizes.
+Widgets use logical pixels; display uses physical pixels by multiplying the scale factor.
 
-`queryScreenInfo()` returns the monitor resolution, work area, and device pixel ratio. Applications can use this information in `resolveContentScale()`.
+| Function | Description |
+| --- | --- |
+| `systemDpiScale()` | System scale: system DPI divided by 96 |
+| `uiScale()` | App scale, determined by `Application::resolveContentScale()` |
+| `dpiScale()` | Actual scale, equals `systemDpiScale() × uiScale()` |
+| `scaled(px)`, `scaledF(px)` | Logical pixels to screen pixels |
+| `unscaled(px)` | Screen pixels to logical pixels |
+| `scaledLine(px)` | Line width to screen pixels, minimum 1 |
+| `queryScreenInfo(index)` | Screen resolution, work area, and scale; `index` defaults to `-1` for primary screen |
+
+`queryScreenInfo()` returns real values on SDL and FBDEV only; other platforms return defaults. Override `resolveContentScale()` to scale UI by screen size. See [Application](/en/core/application).
+
+## Related Pages
+
+- [Build Options](/en/build/options)
+- [Responsive Layout](/en/core/responsive)
+- [Application](/en/core/application)

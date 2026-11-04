@@ -90,7 +90,7 @@ Switch & model(State< bool > state, BindingHandle *handle=nullptr) &
 
 Two-way checked binding
 
-User toggles and program checked writes are synced through the model to all connections.
+User toggles and program checked writes are synced through the model to all connections. Program writes during state dispatch emit no public event; a rejected write drops the value and leaves the binding unchanged.
 
 
 BindingError for an invalid state handle

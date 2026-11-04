@@ -4,305 +4,224 @@ title: Responsive Layout
 
 # Responsive Layout
 
-## Definition
+Switch layouts based on parent container size, query available window area and input methods, and toggle navigation between wide and narrow screens.
 
-`layoutRules()` applies layout rules based on ancestor content size. `layoutEnvironment()` queries content size, window area, and input capabilities, and `onEnvironmentChange()` notifies changes after layout completes. `viewportMetrics()` queries external size and the width class, and `WindowFrame` manages navigation presentation.
+```cpp
+const LayoutRule rules[] = {
+  {.minWidth = 320, .values = {.fields = LayoutField::Flow, .flow = FlexFlow::Row}},
+};
+actions.init(parent).fillWidth().layoutRules({
+  .base = {.fields = LayoutField::Flow, .flow = FlexFlow::Column},
+  .rules = rules,
+  .count = 1,
+});
+```
 
-## Comparison table
+When parent container content width is below 320, arrange vertically; at 320 and above, arrange horizontally.
 
-| Item | C++ | C |
+| Requirement | Use | Header |
 | --- | --- | --- |
-| Width class | `LayoutWidthClass` | `hiyui_layout_width_class_t` |
-| Breakpoint | `LayoutBreakpoints::wideMinWidth` | `wide_min_width` of `hiyui_wdg_get_viewport_metrics()` |
-| Query result | `ViewportMetrics` | `hiyui_viewport_metrics_t` |
-| Query function | `viewportMetrics()` | `hiyui_wdg_get_viewport_metrics()` |
-| Environment snapshot | `LayoutEnvironment` | `hiyui_layout_environment_t` |
-| Environment query | `layoutEnvironment()` | `hiyui_wdg_layout_environment()` |
-| Environment subscription | `Widget::onEnvironmentChange()` | `hiyui_wdg_on_environment_change()` |
-| Layout rules | `LayoutRules`, `LayoutRule`, `LayoutValues` | `hiyui_layout_rules_t`, `hiyui_layout_rule_t`, `hiyui_layout_values_t` |
-| Install/clear rules | `Widget::layoutRules()`, `clearLayoutRules()` | `hiyui_wdg_layout_rules()`, `hiyui_wdg_clear_layout_rules()` |
-| Window area | `WindowArea`, `LogicalRect` | `hiyui_window_area_t`, `hiyui_logical_rect_t` |
-| Input capabilities | `InputCapabilities`, `CapabilityState` | `hiyui_input_capabilities_t`, `hiyui_capability_state_t` |
-| Display shape | `DisplayShape` | `hiyui_display_shape_t` |
-| Size change event | `EventCode::SizeChanged` | `hiyui_wdg_on_size_changed()` |
-| Window frame | `WindowFrame` | `hiyui_window_frame_create()` |
-| Header area | `FrameHeader` | `hiyui_frame_header_create()` |
-| Navigation area | `FrameNavigation` | `hiyui_frame_navigation_create()` |
-| Content area | `FrameContent` | `hiyui_frame_content_create()` |
-
-The width class is determined by breakpoints. `LayoutBreakpoints::wideMinWidth` defaults to `720` logical pixels: `viewportMetrics()` returns `Narrow` when its logical width is below the breakpoint and `Wide` when it is greater than or equal to the breakpoint. `width` and `height` exclude the DPI scale factor.
-
-For an invalid widget, `viewportMetrics()` returns `Narrow` metrics with zero width and height. A custom breakpoint must be greater than `0`.
-
-## Environment Query
-
-After including `<hiyui/core/responsive.h>`, call `layoutEnvironment(widget)` on the UI thread. The query does not force layout; call `widget.updateLayout()` first when synchronized geometry is needed. It returns the default snapshot when the widget is unmounted or has requested destruction; when mounted without a window host, the local content size can still be valid.
-
-`LayoutEnvironment` has the following fields.
-
-| Field | Type | Default | Description |
-| --- | --- | --- | --- |
-| `valid` | `bool` | `false` | Whether the current widget can be queried |
-| `contentWidth` | `int` | `0` | Content width in logical pixels, excluding borders and padding |
-| `contentHeight` | `int` | `0` | Content height in logical pixels, excluding borders and padding |
-| `scale` | `float` | `1.0f` | Logical to physical pixel ratio, excluding widget transforms |
-| `input` | `InputCapabilities` | `{}` | Input facilities currently connected by the backend |
-| `window` | `WindowArea` | `{}` | Safe area, available area, and keyboard occlusion of the owning window |
-
-Content size does not subtract scroll offsets and does not subtract the window safe area again. Local arrangement uses `contentWidth/contentHeight`; a nested container cannot treat the window width as its own width. The `viewportMetrics()` width and height include the widget border and padding, fitting scenarios that set breakpoints by external size.
-
-### Window Area
-
-All `WindowArea` rectangles are relative to the top-left corner of the owning window client area in logical pixels; these coordinates cannot be used directly as local coordinates of arbitrary child containers.
-
-| Field | Type | Default | Description |
-| --- | --- | --- | --- |
-| `valid` | `bool` | `false` | Whether a window host was found |
-| `safeArea` | `LogicalRect` | `{}` | Excludes decorations and known system-reserved areas; clamped to the inscribed rectangle on known round displays |
-| `availableArea` | `LogicalRect` | `{}` | Largest rectangle within the safe area after excluding known keyboard occlusion |
-| `keyboardArea` | `LogicalRect` | `{}` | Keyboard occlusion; empty when unknown or confirmed closed |
-| `safeAreaKnown` | `bool` | `false` | Whether host safe area information was obtained; when false only the currently known content range is guaranteed |
-| `keyboardAreaKnown` | `bool` | `false` | Whether keyboard area information was obtained; true with an empty area means confirmed closed or no occlusion |
-| `shape` | `DisplayShape` | `DisplayShape::Unknown` | Physical display shape reported by the host |
-
-When candidate areas for `availableArea` have equal size, the upper one wins, then the left one; an empty rectangle is returned when the safe area is fully occluded. When keyboard occlusion is unknown, `availableArea` equals `safeArea`. When window content has already been reduced by the safe area or keyboard, the intersection is computed in window coordinates without subtracting again.
-
-`LogicalRect` has the following fields; a width or height of `0` denotes an empty area.
-
-| Field | Type | Default | Description |
-| --- | --- | --- | --- |
-| `x` | `int` | `0` | Left edge, logical pixels |
-| `y` | `int` | `0` | Top edge, logical pixels |
-| `width` | `int` | `0` | Width, logical pixels |
-| `height` | `int` | `0` | Height, logical pixels |
-
-The display shape does not by itself decide which tasks the application should keep.
-
-| Value | Description |
-| --- | --- |
-| `DisplayShape::Unknown` | The host provides no shape |
-| `DisplayShape::Rectangle` | Rectangular display area |
-| `DisplayShape::Circle` | Circular display area |
-
-### Input Capabilities
-
-`InputCapabilities` can report multiple available facilities at once and does not represent mutually exclusive device types.
-
-| Field | Type | Default | Description |
-| --- | --- | --- | --- |
-| `pointer` | `CapabilityState` | `CapabilityState::Unknown` | Precise pointer, excluding touch emulating a mouse |
-| `touch` | `CapabilityState` | `CapabilityState::Unknown` | Direct touch input |
-| `keyboard` | `CapabilityState` | `CapabilityState::Unknown` | Connected keyboard, including backend-supported on-screen keyboards |
-| `encoder` | `CapabilityState` | `CapabilityState::Unknown` | Connected rotary encoder input |
-
-Capability states distinguish unknown from unavailable.
-
-| Value | Description |
-| --- | --- |
-| `CapabilityState::Unknown` | The backend lacks information to confirm |
-| `CapabilityState::Unavailable` | No usable facility is currently connected |
-| `CapabilityState::Available` | A facility usable for interaction is connected |
-
-The information each backend provides follows.
-
-| Backend | Information coverage |
-| --- | --- |
-| SDL desktop/Android | Provides the SDL safe area and connected input information; direct touch devices not yet discovered stay unknown; when a soft keyboard is active but no occlusion rectangle is reported, the area stays unknown |
-| Linux fbdev/evdev | Provides connected keys and rotary encoders; both stay unknown when a generic pointer cannot be classified as mouse or touch |
-| Web/other hosts | Environment and capability fields not provided stay unknown; content size is still queried from the current layout |
-
-### Environment Notifications
-
-`widget.onEnvironmentChange(callback, handle)` appends a subscription; `handle` defaults to `nullptr`. The callback accepts a `const LayoutEnvironment &` or no parameters, and move-only closures are supported. The first snapshot is delivered after the first valid layout completes; subsequent size, DPI, window area, input capability, or host changes are delivered after layout completes. Identical snapshots are not delivered again, and handlers are not invoked from within the binding call stack.
-
-Subscribing and unsubscribing before mounting are supported. After a widget or an ancestor is remounted to another parent, the subscription follows the actual host; moving the C++ wrapper does not change the subscription target. The snapshot in the callback is borrowed only until the callback returns and can be copied for storage.
-
-`EventHandle::off()` can be called repeatedly, and handle destruction does not unbind automatically; `ScopedEventHandle` unbinds when leaving scope. Unbinding or requesting widget deletion inside the callback is allowed; subscriptions are cleaned up when the widget is destroyed.
-
-The C environment interface is declared in `<hiyui/c/widget.h>` with types in `<hiyui/c/types.h>`. A successful query returns `1`; a null output returns `0`; an invalid widget writes the default snapshot to a non-null output and returns `0`, with `scale` of `1.0f`.
-
-`hiyui_wdg_on_environment_change()` returns `1` on success and `0` for an invalid widget, a null callback, or an already occupied output handle. `out_handle` can be null; otherwise it must point to an empty handle; a non-null `destroy` takes ownership of `user_data` and is also released once when binding fails. `hiyui_event_off()` unbinds, and `hiyui_event_handle_destroy()` unbinds and releases the handle; when unbinding or destroying the widget inside the callback, the callback context is released after the current dispatch ends.
+| Change direction, gap, size, visibility based on parent container size | `layoutRules()` | `<hiyui/core/layout_rules.h>` |
+| Read content size, window available area, input method | `layoutEnvironment()`、`onEnvironmentChange()` | `<hiyui/core/responsive.h>` |
+| Only need to check wide or narrow | `viewportMetrics()` | `<hiyui/core/responsive.h>` |
+| Docked navigation on wide screen, drawer on narrow screen | `WindowFrame` | `<hiyui/widget/window_frame.h>` |
 
 ## Container Layout Rules
 
-Include `<hiyui/core/layout_rules.h>` and install rules through the Widget layout methods. All length conditions use logical pixels of the host content area, excluding padding and borders.
-
 | Method | Returns | Description |
-|---|---|---|
-| `layoutRules(rules)` | `Widget &` | Observes the direct parent container and follows the new parent after remounting |
-| `layoutRules(host, rules)` | `Widget &` | Observes a mounted ancestor; rejects itself, descendants, and invalid objects |
-| `clearLayoutRules()` | `Widget &` | Restores the base of still-controlled fields and removes rules and the subscription; repeated calls are no-ops |
+| --- | --- | --- |
+| `layoutRules(rules)` | `Widget &` | Match based on direct parent container size; follow new parent when container changes |
+| `layoutRules(host, rules)` | `Widget &` | Match based on specified ancestor size; cannot be self, descendant, or destroyed component |
+| `clearLayoutRules()` | `Widget &` | Remove rules; fields controlled by rules revert to `base` values; repeated calls have no effect |
 
-Each widget keeps at most one rule set. Configuration and arrays are copied at call time; pre-mount configuration and moved wrappers are supported. `base.fields` declares the controlled fields, and each rule's `values.fields` must be a subset of it. Every update starts from base and overwrites the flagged fields of all matching rules in array order.
+Matching process:
 
-A rule takes effect when the conditions on both axes are satisfied, with inclusive lower bounds and exclusive upper bounds. `HIYUI_AUTO` means no upper bound, and equal bounds mean never matching; sentinel definitions are in [Constants and Sentinel Values](/en/core/constants). Unknown field bits, invalid enumerations or values of flagged fields, negative lower bounds, or a finite upper bound below the lower bound invalidate the whole configuration and keep the previous rules.
+1. Start from `base`.
+2. Check each rule in array order; apply rules where both width and height conditions match to mark their fields.
+3. Re-match when size changes.
 
-A host axis used in breakpoints must be assigned by the parent layout or an explicit size and cannot be determined by the content of controlled descendants. When the explicit host becomes invalid, leaves the ancestor chain, or the breakpoint axis loses its size constraint, the still-controlled base is restored and the rules are cleared.
+### Usage Rules
 
-### Rule Data
+- Size is taken from parent container content area, in logical pixels, excluding borders and padding.
+- Parent container width and height must be determined by outer layout or fixed size, cannot depend on child components controlled by rules to expand.
+- Each component retains only one rule set; calling again replaces old rules.
+- The `rules` array is copied at call time; can be released after calling. Can be called before mounting.
+- When configuration is invalid, keep original rules. Invalid cases: unknown field bit, invalid enum or numeric value, negative lower bound, upper bound less than lower bound when limited.
+- Components don't rebuild on switch; input content and focus are preserved. Hidden subtrees don't respond to clicks and don't participate in focus switching.
+- After theme and DPI changes, rules continue to apply; lengths update with scaling.
+- After manually setting a field with `width()`、`padding()` etc., rules no longer control that field. Clearing or replacing rules afterward won't revert this field.
 
-`LayoutRules` has the following fields.
-
-| Field | Type | Default | Description |
-|---|---|---|---|
-| `base` | `LayoutValues` | `{}` | Base values and the controlled field set |
-| `rules` | `const LayoutRule *` | `nullptr` | Rule array; must be valid when count is greater than 0 |
-| `count` | `size_t` | `0` | When 0, only base is applied and the array is not read; the default empty configuration equals clearing |
-
-`LayoutRule` has the following fields.
-
-| Field | Type | Default | Description |
-|---|---|---|---|
-| `minWidth` | `int` | `0` | Content width lower bound, non-negative logical pixels |
-| `maxWidth` | `int` | `HIYUI_AUTO` | Content width upper bound, non-negative logical pixels or unbounded |
-| `minHeight` | `int` | `0` | Content height lower bound, non-negative logical pixels |
-| `maxHeight` | `int` | `HIYUI_AUTO` | Content height upper bound, non-negative logical pixels or unbounded |
-| `values` | `LayoutValues` | `{}` | Fields and values applied on a match |
-
-`LayoutValues` has the following fields; values not flagged in `fields` are ignored.
-
-| Field | Type | Default | Description |
-|---|---|---|---|
-| `fields` | `LayoutField` | `LayoutField::None` | Combine field bits with `\|` |
-| `flow` | `FlexFlow` | `FlexFlow::Row` | Flex direction |
-| `gap` | `int` | `0` | Non-negative logical pixels |
-| `paddingX` | `int` | `0` | Horizontal padding, non-negative logical pixels |
-| `paddingY` | `int` | `0` | Vertical padding, non-negative logical pixels |
-| `width` | `LayoutLength` | `{}` | Width description |
-| `height` | `LayoutLength` | `{}` | Height description |
-| `minWidth` | `int` | `0` | Minimum width, non-negative logical pixels |
-| `minHeight` | `int` | `0` | Minimum height, non-negative logical pixels |
-| `maxWidth` | `int` | `HIYUI_AUTO` | Maximum width, non-negative logical pixels; AUTO removes the local cap |
-| `maxHeight` | `int` | `HIYUI_AUTO` | Maximum height, non-negative logical pixels; AUTO removes the local cap |
-| `flex` | `int` | `0` | Main-axis remaining space distribution ratio, range 0 to 255 |
-| `hidden` | `bool` | `false` | Whether to hide the subtree |
-
-`LayoutField` values correspond to the controlled items.
-
-| Value | Description |
-|---|---|
-| `None` | Controls no field |
-| `Flow`, `Gap` | Direction, spacing |
-| `PaddingX`, `PaddingY` | Horizontal, vertical padding |
-| `Width`, `Height` | Width, height |
-| `MinWidth`, `MinHeight` | Minimum width, height |
-| `MaxWidth`, `MaxHeight` | Maximum width, height |
-| `Flex`, `Hidden` | Grow ratio, hidden state |
-
-`LayoutLength` has the following fields.
-
-| Field | Type | Default | Description |
-|---|---|---|---|
-| `kind` | `LayoutLengthKind` | `LayoutLengthKind::Content` | Meaning of the length |
-| `value` | `int` | `0` | Logical length or percentage |
-
-Length kinds have the following values.
-
-| Value | Description |
-|---|---|
-| `Content` | Computed from content, value ignored |
-| `Logical` | value is non-negative logical pixels |
-| `Percent` | value is a percentage of the parent content area, range 0 to 100 |
-
-### Explicit Assignment and Clearing
-
-Plain layout setters release rule control of the fields they write; style padding assignments release the corresponding axis. Unwritten fields keep adapting. When rules are cleared or successfully replaced, only the base of fields still controlled by the old set is restored; pre-install pixel values are not restored, and manually assigned fields are not overwritten.
-
-Theme and DPI updates keep rule control, and logical lengths update with scaling. When the minimum size exceeds a finite upper bound, the minimum size wins; overflow is handled by a scroll container chosen by the application. Rules do not rebuild subtrees, do not commit business data, and do not dispatch ValueChanged. A hidden subtree exits hit testing and focus traversal; showing it again does not move existing valid focus.
-
-### C Rule Calls
-
-Include `<hiyui/c/layout.h>` and use `hiyui_layout_values_init()`, `hiyui_layout_rule_init()`, and `hiyui_layout_rules_init()` to write the corresponding defaults; a NULL out-parameter is a no-op, and repeated initialization overwrites the previous values. Integer 0 keeps its real meaning; all-zero initialization cannot replace defaults with AUTO upper bounds.
-
-`hiyui_wdg_layout_rules(w, host, rules)` returning 1 means the install or clear is accepted; returning 0 means the target or configuration is invalid and the previous set is kept. A NULL host observes the direct parent; NULL rules clear. The structure and arrays are copied before returning. When Hidden is flagged, DEFAULT/FALSE means visible and TRUE means hidden; the init functions write FALSE. The clear entry point is a no-op for NULL, invalid objects, and repeated calls; a released handle must not be passed again.
-
-The following C operations match the C++ example on this page: children flow vertically when the parent content width is below 320 and horizontally at 320. `parent` must have its width assigned by external layout.
-
-```c
-hiyui_layout_rule_t rule;
-hiyui_layout_rule_init(&rule);
-rule.min_width = 320;
-rule.values.fields = HIYUI_LAYOUT_FIELD_FLOW;
-rule.values.flow = HIYUI_FLEX_ROW;
-
-hiyui_layout_rules_t rules;
-hiyui_layout_rules_init(&rules);
-rules.base.fields = HIYUI_LAYOUT_FIELD_FLOW;
-rules.base.flow = HIYUI_FLEX_COLUMN;
-rules.rules = &rule;
-rules.count = 1;
-
-hiyui_widget_t *actions = hiyui_vbox_create(parent, NULL);
-hiyui_wdg_fill_width(actions);
-int accepted = hiyui_wdg_layout_rules(actions, NULL, &rules);
-```
-
-`accepted` of 1 means the configuration has been copied; the local `rule` and `rules` can leave scope after the call.
-
-## WindowFrame
-
-`WindowFrame` manages the Header, Navigation, and Content areas. At most one direct child object can be created per area type. When crossing a breakpoint, the frame only updates area positions and navigation presentation and does not destroy area objects or their subtrees.
-
-The breakpoint uses the frame's own logical content width, excluding borders and padding, consistent with `layoutEnvironment(frame).contentWidth`. The external size query `viewportMetrics()` keeps its own original meaning.
-
-Navigation presentation is determined by the property for the current width class:
-
-| Value | Description |
-| --- | --- |
-| `FrameNavigationPresentation::Docked` | Navigation is docked to the left or right side of the frame, and content takes the remaining width |
-| `FrameNavigationPresentation::Drawer` | Navigation slides out from the frame edge with a scrim |
-| `FrameNavigationPresentation::Hidden` | The navigation area is hidden |
-
-The navigation edge is set by `FrameNavigationEdge`:
-
-| Value | Description |
-| --- | --- |
-| `FrameNavigationEdge::Left` | Navigation attaches to the left side of the frame |
-| `FrameNavigationEdge::Right` | Navigation attaches to the right side of the frame |
-
-`FrameNavigationToggle` must be created inside the `WindowFrame` subtree. When the current presentation is `Drawer`, the button is visible and controls the drawer; under other presentations the button is hidden. `openNavigation()`, `closeNavigation()`, and `toggleNavigation()` change state only under the `Drawer` presentation.
-
-An open drawer can be closed through the window back request; another back request during the closing animation does not fall through to page history. Custom handling is described in [Back Request](/en/core/event-system#back-request).
-
-`WindowFrameProps` has the following parameters:
+### LayoutRules
 
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |
-| `wideMinWidth` | `int` | `720` | Minimum content logical width entering the wide layout, must be greater than `0` |
-| `narrowNavigation` | `FrameNavigationPresentation` | `FrameNavigationPresentation::Drawer` | Navigation presentation in the narrow layout |
-| `wideNavigation` | `FrameNavigationPresentation` | `FrameNavigationPresentation::Docked` | Navigation presentation in the wide layout |
-| `navigationEdge` | `FrameNavigationEdge` | `FrameNavigationEdge::Left` | Frame edge the navigation attaches to |
-| `navigationWidth` | `int` | `196` | Docked navigation width, positive logical pixels; `HIYUI_AUTO` follows content, see [Constants and Sentinel Values](/en/core/constants) |
-| `drawerWidth` | `int` | `320` | Drawer maximum width, logical pixels |
-| `drawerMaxWidthPercent` | `int` | `82` | Maximum percentage of the frame width the drawer occupies |
-| `scrimOpacity` | `uint8_t` | `112` | Drawer scrim opacity |
-| `animated` | `bool` | `true` | Whether the navigation drawer animation is enabled |
-| `dockedNavigationFullHeight` | `bool` | `false` | Whether the docked navigation spans the Header area |
+| `base` | `LayoutValues` | `{}` | Initial value; `base.fields` determines which fields rules can control |
+| `rules` | `const LayoutRule *` | `nullptr` | Rule array |
+| `count` | `size_t` | `0` | Rule count; when `0`, only apply `base` |
 
-`WindowFrame` has the following runtime methods:
+Default value `{}` is equivalent to clearing rules.
 
-| Method | Returns | Description |
-| --- | --- | --- |
-| `widthClass()` | `LayoutWidthClass` | Returns the current width class |
-| `openNavigation()` | `WindowFrame&` | Opens the Drawer navigation; no state change under other presentations |
-| `closeNavigation()` | `WindowFrame&` | Closes the Drawer navigation; no state change under other presentations |
-| `toggleNavigation()` | `WindowFrame&` | Toggles the Drawer navigation; no state change under other presentations |
-| `navigationOpen()` | `bool` | Returns `true` when the Drawer is open or opening; `false` under other presentations |
+### LayoutRule
 
-## Code example
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `minWidth` | `int` | `0` | Width lower bound, inclusive |
+| `maxWidth` | `int` | `HIYUI_AUTO` | Width upper bound, exclusive; `HIYUI_AUTO` means unlimited |
+| `minHeight` | `int` | `0` | Height lower bound, inclusive |
+| `maxHeight` | `int` | `HIYUI_AUTO` | Height upper bound, exclusive; `HIYUI_AUTO` means unlimited |
+| `values` | `LayoutValues` | `{}` | Values to apply when matched; `values.fields` must be subset of `base.fields` |
 
-The following frame uses drawer navigation in the narrow layout and left-docked navigation in the wide layout.
+When upper and lower bounds are equal, the rule never matches.
+
+### LayoutValues
+
+Only fields marked in `fields` take effect; other fields are ignored.
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `fields` | `LayoutField` | `None` | Fields to control, combine with `\|` |
+| `flow` | `FlexFlow` | `Row` | Arrangement direction |
+| `gap` | `int` | `0` | Gap between children |
+| `paddingX` | `int` | `0` | Left and right padding |
+| `paddingY` | `int` | `0` | Top and bottom padding |
+| `width` | `LayoutLength` | `{}` | Width |
+| `height` | `LayoutLength` | `{}` | Height |
+| `minWidth` | `int` | `0` | Minimum width |
+| `minHeight` | `int` | `0` | Minimum height |
+| `maxWidth` | `int` | `HIYUI_AUTO` | Maximum width; `HIYUI_AUTO` means unlimited |
+| `maxHeight` | `int` | `HIYUI_AUTO` | Maximum height; `HIYUI_AUTO` means unlimited |
+| `flex` | `int` | `0` | Ratio for allocating remaining space, `0`–`255` |
+| `hidden` | `bool` | `false` | Hide component and its children |
+
+All lengths are in logical pixels and cannot be negative. When minimum size exceeds maximum size, layout uses minimum size. Scrollbars don't appear automatically when content exceeds parent; set parent as scroll container when scrolling is needed.
+
+Values of `LayoutField` correspond one-to-one with table fields: `Flow`、`Gap`、`PaddingX`、`PaddingY`、`Width`、`Height`、`MinWidth`、`MinHeight`、`MaxWidth`、`MaxHeight`、`Flex`、`Hidden`, `None` means control no fields.
+
+### LayoutLength
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `kind` | `LayoutLengthKind` | `Content` | Length type |
+| `value` | `int` | `0` | Numeric value |
+
+| `LayoutLengthKind` Value | Description |
+| --- | --- |
+| `Content` | Calculate by content, ignore `value` |
+| `Logical` | `value` is logical pixels |
+| `Percent` | `value` is percentage of parent container content area, `0`–`100` |
+
+## Environment Query
+
+`layoutEnvironment(widget)` returns the component's current content size, scale, input method, and window area.
 
 ```cpp
-WindowFrame frame({.wideMinWidth = 720,
-                   .navigationWidth = 220,
-                   .drawerWidth = 320});
-frame.init(parent);
+LayoutEnvironment env = layoutEnvironment(panel);
+if (env.valid && env.contentWidth < 480) compact();
+```
+
+- Returns result of last layout; calling doesn't trigger layout. Call `widget.updateLayout()` first for latest value.
+- When component not mounted or destroyed, returns default value; `valid` is `false` then.
+- Call only on UI thread.
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `valid` | `bool` | `false` | Whether query is valid |
+| `contentWidth` | `int` | `0` | Content width, logical pixels, excluding borders and padding |
+| `contentHeight` | `int` | `0` | Content height, logical pixels, excluding borders and padding |
+| `scale` | `float` | `1.0f` | Logical to physical pixel ratio |
+| `input` | `InputCapabilities` | `{}` | Input methods |
+| `window` | `WindowArea` | `{}` | Window area |
+
+Nested containers arrange by `contentWidth` and `contentHeight`; don't use window width.
+
+### Window Area
+
+Rectangles in `WindowArea` use the window client area top-left as origin, in logical pixels. Before using with child containers, convert to child container's own coordinates.
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `valid` | `bool` | `false` | Whether window found |
+| `safeArea` | `LogicalRect` | `{}` | Area not covered by window decorations and system reserved areas; inscribed rectangle on round screens |
+| `availableArea` | `LogicalRect` | `{}` | Maximum rectangle in safe area after removing keyboard obstruction |
+| `keyboardArea` | `LogicalRect` | `{}` | Area covered by keyboard |
+| `safeAreaKnown` | `bool` | `false` | Whether platform reported safe area |
+| `keyboardAreaKnown` | `bool` | `false` | Whether platform reported keyboard area; `true` with empty area means keyboard closed |
+| `shape` | `DisplayShape` | `Unknown` | Screen shape: `Unknown`、`Rectangle`、`Circle` |
+
+- `LogicalRect` contains `x`、`y`、`width`、`height`, all default to `0`; width or height of `0` means empty area.
+- When keyboard area unknown, `availableArea` equals `safeArea`.
+- Unknown doesn't mean no obstruction; can't assume obstruction already avoided.
+- Library doesn't automatically apply `availableArea` to normal containers.
+
+### Input Methods
+
+Multiple input methods in `InputCapabilities` can be available simultaneously.
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `pointer` | `CapabilityState` | `Unknown` | Precise pointer like mouse, excluding mouse simulating touch |
+| `touch` | `CapabilityState` | `Unknown` | Touch screen |
+| `keyboard` | `CapabilityState` | `Unknown` | Keyboard, including screen keyboard |
+| `encoder` | `CapabilityState` | `Unknown` | Encoder (knob) |
+
+| `CapabilityState` Value | Description |
+| --- | --- |
+| `Unknown` | Platform didn't report |
+| `Unavailable` | No such input method |
+| `Available` | Can use |
+
+`Unknown` can't be treated as `Unavailable`. Don't remove the only operation entry just because some input method is unknown.
+
+| Platform | Reports |
+| --- | --- |
+| SDL desktop、Android | Safe area and connected input devices; unused touch screen is `Unknown` |
+| Linux FBDEV | Keys and encoder; can't distinguish mouse from touch when both are `Unknown` |
+| Browser and others | Unreported fields are `Unknown`; content size can be queried normally |
+
+### Environment Notification
+
+```cpp
+panel.onEnvironmentChange([](const LayoutEnvironment &env) {
+  updateColumns(env.contentWidth);
+});
+```
+
+- Fires once after first layout, then when size, DPI, window area, input method, or owner window changes. Doesn't fire when environment equals last time.
+- Callback can receive `const LayoutEnvironment &` or no parameters. `env` becomes invalid after callback returns; copy if needed to retain.
+- Can subscribe before mounting. Subscription updates when component changes parent container.
+- Repeated calls append callbacks; auto-unbound when component destroyed.
+- Pass `EventHandle *` as second parameter to get unbind handle. Handle won't auto-unbind on destruction; use `ScopedEventHandle` for auto-unbind when leaving scope.
+- Can unbind in callback or destroy component.
+
+## viewportMetrics
+
+Use when only checking wide or narrow screen.
+
+```cpp
+ViewportMetrics m = viewportMetrics(page, {.wideMinWidth = 840});
+bool wide = m.widthClass == LayoutWidthClass::Wide;
+```
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `width` | `int` | `0` | Component width, logical pixels, including borders and padding |
+| `height` | `int` | `0` | Component height, logical pixels, including borders and padding |
+| `widthClass` | `LayoutWidthClass` | `Narrow` | `Narrow` if width below `wideMinWidth`, otherwise `Wide` |
+
+`LayoutBreakpoints::wideMinWidth` defaults to `720`, must be greater than `0`. Returns `Narrow` with width and height `0` when component invalid.
+
+## WindowFrame
+
+Window frame contains header, navigation, and content areas. On wide screen, navigation docks to one side; on narrow screen, navigation becomes drawer.
+
+```cpp
+WindowFrame frame({.navigationWidth = 220});
+frame.init(window);
 
 FrameHeader header;
 header.init(frame);
-FrameNavigationToggle navigationToggle;
-navigationToggle.init(header);
+FrameNavigationToggle toggle;
+toggle.init(header);
 
 FrameNavigation navigation;
 navigation.init(frame);
@@ -310,30 +229,59 @@ FrameContent content;
 content.init(frame);
 ```
 
-The following operations change the flow direction based on the parent content width and keep the existing children; `parent` should have its width assigned by external layout.
+- Create `FrameHeader`、`FrameNavigation`、`FrameContent` at most once each; must be direct children of frame.
+- Wide/narrow switch only moves areas and changes navigation display; components in areas are preserved.
+- Wide screen determined by frame's own content width.
+- `FrameNavigationToggle` must be inside frame; only shows when navigation is drawer; opens or closes drawer on click.
+- When drawer open, window back operation closes drawer first, doesn't trigger page back. See [Back Request](/en/core/event-system#back-request).
 
-```cpp
-const LayoutRule rules[] = {
-    {.minWidth = 320, .values = {.fields = LayoutField::Flow, .flow = FlexFlow::Row}},
-};
-VBox actions;
-actions.init(parent).fillWidth().layoutRules({
-    .base = {.fields = LayoutField::Flow, .flow = FlexFlow::Column},
-    .rules = rules,
-    .count = 1,
-});
-```
+### Props
 
-The `320` in the example is an application breakpoint; choose the threshold by task content. The array can be freed after the call returns. More complex runtime logic can be implemented through environment subscriptions.
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `wideMinWidth` | `int` | `720` | Use wide layout when content width reaches this, must be greater than `0` |
+| `narrowNavigation` | `FrameNavigationPresentation` | `Drawer` | Navigation display on narrow screen |
+| `wideNavigation` | `FrameNavigationPresentation` | `Docked` | Navigation display on wide screen |
+| `navigationEdge` | `FrameNavigationEdge` | `Left` | Navigation on left or right: `Left`、`Right` |
+| `navigationWidth` | `int` | `196` | Docked navigation width; `HIYUI_AUTO` means fit content |
+| `drawerWidth` | `int` | `320` | Maximum drawer width |
+| `drawerMaxWidthPercent` | `int` | `82` | Drawer width at most this percentage of frame width |
+| `scrimOpacity` | `uint8_t` | `112` | Opacity of scrim behind drawer |
+| `animated` | `bool` | `true` | Play animation when opening/closing drawer |
+| `dockedNavigationFullHeight` | `bool` | `false` | Docked navigation full height, extending to header position |
 
-List selection, filtering, and edit drafts are held by task state. Wide-narrow switching reuses inputs and lists; reduced tasks on devices such as watches are composed by explicit application choice.
+| `FrameNavigationPresentation` Value | Description |
+| --- | --- |
+| `Docked` | Dock to one side, content area uses remaining width |
+| `Drawer` | Slide from edge, scrim shows behind |
+| `Hidden` | Hide navigation |
 
-## Related pages
+`FrameNavigationToggle` Props:
 
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `iconCodepoint` | `uint32_t` | `0` | Icon; `0` uses `HIYUI_ICON_MENU` |
+| `iconSize` | `uint32_t` | `20` | Icon size |
+| `size` | `int` | `40` | Button size |
+| `bg` | `uint32_t` | `HIYUI_DEFAULT` | Background color |
+| `textColor` | `uint32_t` | `HIYUI_DEFAULT` | Icon color |
+
+### Methods
+
+| Method | Returns | Description |
+| --- | --- | --- |
+| `widthClass()` | `LayoutWidthClass` | Current wide or narrow screen |
+| `openNavigation()` | `WindowFrame &` | Open drawer |
+| `closeNavigation()` | `WindowFrame &` | Close drawer |
+| `toggleNavigation()` | `WindowFrame &` | Toggle drawer state |
+| `navigationOpen()` | `bool` | `true` when drawer open or opening |
+
+When navigation not drawer, last three methods do nothing; `navigationOpen()` returns `false`.
+
+## Related Pages
+
+- [Cross-Platform Tasks and Layout](/en/guide/cross-platform)
+- [Layout](/en/widgets/layout)
+- [List-Detail](/en/widgets/list-detail)
 - [Widget](/en/core/widget)
-- [Events](/en/core/event-system)
-- [Layout Widgets](/en/widgets/layout)
-- [Composite Widgets](/en/widgets/advanced)
-- [Window Creation and Configuration](/en/window/window-api)
-- [List Detail](/en/widgets/list-detail)
-- [Cross-Platform Tasks & Layout](/en/guide/cross-platform)
+- [Constants and Sentinel Values](/en/core/constants)

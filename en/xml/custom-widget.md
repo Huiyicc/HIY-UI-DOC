@@ -4,75 +4,7 @@ title: Custom XML Widgets
 
 # Custom XML Widgets
 
-A custom XML widget is registered by a module together with a widget description. A module is identified by a namespace URI, and a widget by its local name within the module. Registration, unregistration, and snapshot queries must be called on the Hiy-UI UI thread.
-
-Field helpers are declared in `xml_attr.h`, module and widget registration in `xml_registry.h`, and the `register*Widget` helper templates in `xml_factory.h`.
-
-## Props and Fields
-
-Props stay pure POD, and all fields have default values.
-
-```cpp
-struct BadgeProps {
-  const char *text = nullptr;
-  uint32_t bg = HIYUI_DEFAULT;
-  int fontSize = 14;
-};
-```
-
-Field helpers extract default values from `Props{}` and generate type, range, and bindability metadata.
-
-| Field Helper | Props Member Type |
-|---|---|
-| `xmlIntField` | Signed integer |
-| `xmlUIntField` | Unsigned integer |
-| `xmlBoolField` | `bool` |
-| `xmlFloatField` | Floating-point number |
-| `xmlStringField` | `const char *` |
-| `xmlPointerStringField` | `const void *` |
-| `xmlColorField` | `uint32_t` |
-| `xmlEnumField` | Enumeration |
-
-Set display names and descriptions for fields:
-
-```cpp
-const XmlField badgeFields[] = {
-    xmlStringField<BadgeProps, &BadgeProps::text>(
-        "text", {.bindable = true, .description = "Displayed text.", .displayName = "Text"}),
-    xmlColorField<BadgeProps, &BadgeProps::bg>("bg", nullptr,
-        {.description = "Background color.", .displayName = "Background"}),
-    xmlIntField<BadgeProps, &BadgeProps::fontSize>("fontSize", 0, 72,
-        {.description = "Text font size.", .displayName = "Font size"}),
-};
-```
-
-`XmlAttributeOptions` accepts `required`, `bindable`, `description`, and `displayName`. The resulting `XmlAttributeSpec` stores the type in `kind`, the display name, description, default value, and range. When the display name is empty, tools show the original `name`; XML attribute names always use `name`.
-
-An enum table declares the XML name, numeric value, and display text separately:
-
-```cpp
-const XmlEnumValue alignments[] = {
-    {"Start", static_cast<int64_t>(Align::Start), "Start alignment"},
-    {"Center", static_cast<int64_t>(Align::Center), "Centered"},
-};
-const XmlAttributeSpec alignment = xmlEnumAttribute("align", alignments,
-    {.description = "Content alignment.", .displayName = "Alignment"});
-```
-
-When `XmlEnumValue::displayName` is empty, tools show that option's `name`. Registry snapshots deep-copy all annotations; the designer still saves XML enum names such as `Start` and `Center`.
-
-HIYDesignUI selects property editors from `kind`:
-
-| Attribute type | Editor |
-|---|---|
-| String, Identifier, Command, Resource, Source | Text input |
-| Integer, UnsignedInteger, Number | Raw text with numeric step buttons |
-| Boolean, Enumeration | Choice list with separate display labels and saved values |
-| Color | Color picker and raw value input, preserving theme colors, sentinel values, and expressions |
-
-After new widget annotations are registered and the designer is rebuilt with the library, HIYDesignUI reads these fields automatically without additional property name mappings. Annotations control property presentation; loading still enforces the existing type, range, and binding contracts.
-
-## Module and Widget Registration
+Register your own widgets to XML, then use them like built-in widgets in XML.
 
 ```cpp
 XmlModuleRegistrationOwner module(
@@ -89,31 +21,101 @@ XmlRegistrationOwner badge(
         validateBadgeProperty, setBadgeProperty));
 ```
 
-`XmlModuleRegistrationOwner` unregisters the module and all of its widgets on destruction. `XmlRegistrationOwner` unregisters only its own widget on destruction. All widget owners must be destroyed before the module owner.
-
-A local name cannot be registered twice within one namespace. Different namespaces can register the same local name. The registry deep-copies module names, local names, fields, and attribute metadata; callback code and its `userData` must stay valid until the registration resources are released.
-
-## XML Usage
-
 ```xml
-<VBox xmlns="urn:hiyui:ui"
-      xmlns:controls="urn:example:controls">
+<VBox xmlns="urn:hiyui:ui" xmlns:controls="urn:example:controls">
   <controls:Badge text="Status" fontSize="14"/>
 </VBox>
 ```
 
-A prefix can change between documents as long as the URI stays the same. An undeclared prefix or an unregistered URI produces `UnknownTag`.
+Registration, unregistration, and queries must be called on the UI thread. Field tools are in `xml_attr.h`, module and widget registration in `xml_registry.h`, and `register*Widget` in `xml_factory.h`.
 
-## Child Modes
+## Modules and Widgets
 
-| Registration Helper | Factory Contract | Child Mode |
+- Modules are identified by namespace URI, widgets by tag name within a module.
+- Tag names must be unique within a module; different modules can use the same tag name.
+- Prefix can differ between files as long as the URI is the same. Using undeclared prefixes or unregistered URIs produces `UnknownTag`.
+- `XmlModuleRegistrationOwner` destructor unregisters the module and all its widgets; `XmlRegistrationOwner` destructor unregisters only the corresponding widget. Widget owners must destruct before module owners.
+- The registry copies module names, tag names, and field information. Callback functions and their `userData` must stay valid until the registration is released.
+
+## Fields
+
+`Props` must remain pure POD with all fields having default values:
+
+```cpp
+struct BadgeProps {
+  const char *text = nullptr;
+  uint32_t bg = HIYUI_DEFAULT;
+  int fontSize = 14;
+};
+```
+
+Field tools read default values from `Props{}` and generate type, range, and bindability information:
+
+| Field Tool | Props Member Type |
+|---|---|
+| `xmlIntField` | Signed integer |
+| `xmlUIntField` | Unsigned integer |
+| `xmlBoolField` | `bool` |
+| `xmlFloatField` | Floating-point |
+| `xmlStringField` | `const char *` |
+| `xmlPointerStringField` | `const void *` |
+| `xmlColorField` | `uint32_t` |
+| `xmlEnumField` | Enum |
+
+```cpp
+const XmlField badgeFields[] = {
+    xmlStringField<BadgeProps, &BadgeProps::text>(
+        "text", {.bindable = true, .description = "Display text.", .displayName = "Text"}),
+    xmlColorField<BadgeProps, &BadgeProps::bg>("bg", nullptr,
+        {.description = "Background color.", .displayName = "Background"}),
+    xmlIntField<BadgeProps, &BadgeProps::fontSize>("fontSize", 0, 72,
+        {.description = "Font size.", .displayName = "Size"}),
+};
+```
+
+| `XmlAttributeOptions` Field | Description |
+|---|---|
+| `required` | Required field |
+| `bindable` | Allow `{binding:...}` |
+| `description` | Description |
+| `displayName` | Name displayed in the designer; empty uses property name. XML always uses property name |
+
+### Enums
+
+Declare the XML syntax, corresponding value, and display text separately:
+
+```cpp
+const XmlEnumValue alignments[] = {
+    {"Start", static_cast<int64_t>(Align::Start), "Start alignment"},
+    {"Center", static_cast<int64_t>(Align::Center), "Center alignment"},
+};
+const XmlAttributeSpec alignment = xmlEnumAttribute("align", alignments,
+    {.description = "Content alignment.", .displayName = "Alignment"});
+```
+
+The designer saves `Start`, `Center`. When display text is empty, the XML name is displayed.
+
+### Editor Types in Designer
+
+HIYDesignUI selects an editor based on attribute type. Once annotations are complete, new widgets need no additional adaptation. Annotations only affect display; loading still validates by type, range, and binding rules.
+
+| Attribute Type | Edit Method |
+|---|---|
+| String, Identifier, Command, Resource, Source | Text input |
+| Integer, UnsignedInteger, Number | Text and numeric stepper |
+| Boolean, Enumeration | Selector |
+| Color | Color palette and raw value input; can preserve theme colors, special values, and expressions |
+
+## Child Elements
+
+| Registration Function | Factory | Child Mode |
 |---|---|---|
 | `registerLeafWidget` | `init(parent)` | `None` or `WidgetChildren` |
 | `registerContainerWidget` | `init(parent, props)` | `WidgetChildren` |
-| `registerItemListWidget` | `init(parent)` with an item collector | `ItemList` |
-| `registerChildHostWidget` | `init(parent)` with a child host | `WidgetChildren` |
+| `registerItemListWidget` | `init(parent)` plus item collector | `ItemList` |
+| `registerChildHostWidget` | `init(parent)` plus child host | `WidgetChildren` |
 
-The item tag of an ItemList uses the same namespace as its widget. The item attributes of a custom ItemList are declared by an `XmlAttributeSpec` array and do not support runtime binding.
+`ItemList` item tags are in the same namespace as the widget. Item attributes are declared via `XmlAttributeSpec` array and do not support runtime binding:
 
 ```cpp
 const XmlAttributeSpec itemAttributes[] = {
@@ -121,8 +123,6 @@ const XmlAttributeSpec itemAttributes[] = {
     xmlIntAttribute("data"),
 };
 ```
-
-Built-in `List` example:
 
 ```xml
 <List xmlns="urn:hiyui:ui">
@@ -133,19 +133,19 @@ Built-in `List` example:
 
 ## Bindable Attributes
 
-Bindability belongs to the `XmlAttributeSpec` of a field or attached attribute; there is no separate whitelist of attribute names. When a widget has any bindable attribute, `propertyValidator` and `propertySetter` must be provided together. The validator only validates values; the setter applies values that have already passed validation.
+Whether an attribute is bindable is determined by the field's `bindable` option; there is no separate whitelist.
 
-`valueKind` and `valueReader` must be provided as a pair and supply the current value for command events. When they are not provided, the command event value is `None`.
+- When a widget has any bindable attributes, you must provide both `propertyValidator` and `propertySetter`. `propertyValidator` only checks the value; `propertySetter` applies the checked value.
+- For command events that need to carry the widget's current value, provide both `valueKind` and `valueReader`. Without them, the event value is `None`.
 
-## Registry Snapshot
+## Querying Registration Information
 
-`XmlRegistry::snapshot()` returns a deep copy containing the revision, common attributes, modules, widgets, widget attributes, item attributes, default values, ranges, and enum values. After a module or widget is unregistered, existing snapshots stay unchanged; new snapshots reflect the new revision.
+`XmlRegistry::snapshot()` returns a complete copy of registration information, including version number, common attributes, modules, widgets, attributes, default values, ranges, and enum values. After a module or widget is unregistered, previously obtained snapshots remain unchanged; new snapshots use the new version number.
 
-This snapshot is the metadata entry point for attribute references, dedicated Schema export, and offline validation tools. Discovering and loading dynamic libraries is not a Hiy-UI registry responsibility.
+Snapshots are used for property references, Schema export, and offline validation. Dynamic library discovery and loading are not the responsibility of HIY-UI's registry.
 
 ## Related Pages
 
 - [Data Binding and Commands](/en/xml/data-binding)
 - [Schema and Offline Validation](/en/xml/schema-tools)
-- [C Binding and XML Registration](/en/xml/c-binding)
-- [XML Layout Quick Start](/en/xml/quick-start)
+- [Using XML in C](/en/languages/c-xml)

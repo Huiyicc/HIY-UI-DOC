@@ -115,6 +115,10 @@ Label & bindText(State< std::string > state, BindingHandle *handle=nullptr) &
 |---|---|
 | `handle` | 可选出参，接收解绑句柄；挂载前传入时在挂载完成时指向连接 |
 
+| 名称 | 说明 |
+|---|---|
+| `` | 状态句柄无效 |
+
 ### bindText
 
 ```cpp
@@ -123,7 +127,13 @@ Label & bindText(State< T > state, F &&converter, BindingHandle *handle=nullptr)
 
 绑定状态与转换器
 
-转换器接收状态值，返回 std::string 或 LocalizedText；返回 `LocalizedText` 时语言变化重新翻译且不触发业务订阅。转换器内不得写入任何 State。
+转换器接收状态值，返回 std::string 或 LocalizedText；返回 `LocalizedText` 时语言变化重新翻译且不触发业务订阅。转换器内不得写入任何 State； 挂载应用时转换器抛出的异常原样传播。
+
+
+
+| 名称 | 说明 |
+|---|---|
+| `` | 状态句柄无效 |
 
 ### clearTextBinding
 

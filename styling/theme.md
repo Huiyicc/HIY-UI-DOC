@@ -4,52 +4,76 @@ title: Theme
 
 # Theme
 
-`Theme` 保存 Token 表，并为组件类型提供默认 `StyleSet`。
-
-## Token
-
-Token 是主题中的命名值，覆盖语义颜色、间距、圆角、字号、动画时长、毛玻璃参数和标题栏颜色。`Theme::set()` 返回主题引用，支持链式调用。
+一组全局的颜色、圆角、字号等设置。切换主题后，所有跟随主题的组件一起更新。
 
 ```cpp
-Theme theme;
-theme.set(Token::Primary, 0x3367D6)
-     .set(Token::Surface, 0xFFFFFF)
-     .set(Token::TextPrimary, 0x202124)
-     .set(Token::RadiusMD, 8);
+setTheme(DarkTheme);
 ```
 
-`Theme::get(Token::Primary)` 读取 Token 值，未设置时返回 [`HIYUI_NONE`](/core/constants)。
+## 内置主题
 
-`ThemeRole` 是语义颜色角色（`Primary`、`Surface`、`TextPrimary`、`Danger` 等），用于运行时颜色绑定；主题切换时绑定处自动取新主题的颜色。
+| 主题 | 说明 |
+| --- | --- |
+| `LightTheme` | 亮色，默认 |
+| `DarkTheme` | 暗色 |
+| `NeteaseTheme` | 网易云音乐风格 |
+| `DreamTheme` | 紫偏蓝的冷色调 |
+| `BlurTheme`、`BlurLiteTheme` | 浅色毛玻璃，深色文字 |
+| `BlurDarkTheme` | 深色毛玻璃，浅色文字 |
+
+## 从一个颜色生成主题
+
+按 Material Design 3 规则，从一个颜色生成整套配色：
+
+```cpp
+setTheme(Theme::fromSeed(0x6750A4));      // 亮色
+setTheme(Theme::fromSeedDark(0x6750A4));  // 暗色
+```
+
+## 自定义主题
+
+```cpp
+Theme theme = LightTheme;
+theme.set(Token::Primary, 0x3367D6)
+     .set(Token::RadiusMD, 8);
+setTheme(theme);
+```
+
+`Token` 包括颜色、间距、圆角、字号、动画时长、毛玻璃参数和标题栏颜色。`theme.get(Token::Primary)` 读取值。
+
+传给 `setTheme()` 的主题对象在使用期间必须有效。内置主题始终有效。`currentTheme()` 返回当前主题。
+
+## 让组件跟随主题
+
+颜色写 `ThemeRole`，切换主题时自动更新：
 
 ```cpp
 title.textColor(ThemeRole::TextPrimary);
 panel.bg(ThemeRole::Surface);
 ```
 
-## 预定义主题
+写固定颜色值时，切换主题后不变。
 
-头文件提供 `LightTheme`（默认构造即为亮色）、`DarkTheme`、`NeteaseTheme`、`DreamTheme`、`BlurTheme` 和 `BlurDarkTheme`。
+## 字号
 
-`Theme::fromSeed(seed)` 和 `Theme::fromSeedDark(seed)` 从一个种子颜色生成 Material Design 3 配色的亮色和暗色主题。
+`FontScale` 定义 6 档字号，通过 `theme.setFont()` 设置。
 
-```cpp
-const Theme brand = Theme::fromSeed(0x6750A4);
-setTheme(brand);
-```
+| 预设 | `xs` | `sm` | `md` | `lg` | `xl` | `xxl` |
+| --- | --- | --- | --- | --- | --- | --- |
+| `DesktopFont`（默认） | 12 | 14 | 16 | 18 | 24 | 32 |
+| `MobileFont` | 14 | 16 | 18 | 20 | 28 | 36 |
+| `EmbeddedFont` | 10 | 12 | 14 | 16 | 20 | 24 |
 
-## 切换
+## 组件默认样式
 
-```cpp
-setTheme(DarkTheme);
-```
+主题为每类组件提供默认 `StyleSet`，例如 `theme.button()`、`theme.card()`。组件上直接设置的样式覆盖主题默认值。
 
-传入 `setTheme()` 的对象在主题生效期间保持有效。预定义主题具有静态生命周期。`currentTheme()` 返回当前生效的主题。
+## 切换动画
 
-## 字体比例
+带过渡动画地切换主题，见 [视觉效果 · 主题切换过渡](/styling/effects#主题切换过渡)。
 
-`FontScale` 定义 xs 到 xxl 六档字号。`DesktopFont`、`MobileFont` 和 `EmbeddedFont` 提供预设值，也可使用 `setFont()` 写入自定义比例。
+## 相关页面
 
-## 组件样式
-
-主题按 `WidgetType` 提供组件默认 StyleSet（`theme.button()`、`theme.card()` 等）。组件初始化和主题切换时读取对应样式；显式设置的属性覆盖主题默认值。
+- [样式概览](/styling/overview)
+- [StyleSet](/styling/style-set)
+- [常量与哨兵值](/core/constants)

@@ -4,15 +4,10 @@ title: 窗口创建与配置
 
 # 窗口创建与配置
 
-窗口由 `Application::createWindow()` 创建并持有，在派生类的 `setup()` 中调用。
+在 `Application::setup()` 中调用 `createWindow()` 创建窗口。窗口归 `Application` 所有。
 
 ```cpp
-auto &window = createWindow({
-    .title = "Editor",
-    .width = 1024,
-    .height = 720,
-});
-
+auto &window = createWindow({.title = "Editor", .width = 1024, .height = 720});
 window.root(EditorView{});
 ```
 
@@ -20,115 +15,130 @@ window.root(EditorView{});
 
 | 字段 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
-| `title` | `const char *` | `"Hiy-UI"` | UTF-8 标题 |
-| `width` | `int` | `800` | 窗口宽度，单位像素 |
-| `height` | `int` | `600` | 内容区高度，单位像素；borderless 时标题栏与菜单栏在此基础上叠加 |
-| `borderless` | `bool` | `false` | 无边框模式，见[无边框窗口](/window/borderless) |
-| `resizable` | `bool` | `true` | 允许拖拽改变尺寸 |
-| `shadow` | `bool` | `true` | 无边框窗口阴影，仅无边框模式生效 |
-| `x`, `y` | `int` | `-1` | 初始位置，单位像素；`-1` 表示居中 |
-| `titleBar` | `TitleBarProps` | `{}` | 自绘标题栏属性，仅无边框模式生效 |
-| `enterAnimation` | `WindowAnimation` | `{}` | 入场动画 |
-| `exitAnimation` | `WindowAnimation` | `{}` | 退场动画 |
-| `menuBar` | `MenuBarProps` | `{}` | 应用菜单栏样式，仅 borderless 桌面端生效 |
-| `initiallyHidden` | `bool` | `false` | 桌面端创建及挂载后保持隐藏，直到显式调用 `show()`；其他平台忽略 |
-| `background` | `WindowBackground` | `{}` | 窗口背景，覆盖标题栏和内容区 |
+| `title` | `const char *` | `"Hiy-UI"` | 标题，UTF-8 |
+| `width` | `int` | `800` | 宽度，像素 |
+| `height` | `int` | `600` | 内容区高度，像素；无边框窗口的标题栏和菜单栏另外加高 |
+| `borderless` | `bool` | `false` | 无边框窗口，见 [无边框窗口](/window/borderless) |
+| `resizable` | `bool` | `true` | 允许拖动改变大小 |
+| `shadow` | `bool` | `true` | 窗口阴影；仅无边框窗口 |
+| `x`、`y` | `int` | `-1` | 初始位置，像素；`-1` 居中 |
+| `titleBar` | `TitleBarProps` | `{}` | 标题栏；仅无边框窗口 |
+| `enterAnimation` | `WindowAnimation` | `{}` | 打开动画 |
+| `exitAnimation` | `WindowAnimation` | `{}` | 关闭动画 |
+| `menuBar` | `MenuBarProps` | `{}` | 菜单栏样式；仅桌面无边框窗口 |
+| `initiallyHidden` | `bool` | `false` | 创建后保持隐藏，直到调用 `show()`；仅桌面端 |
+| `background` | `WindowBackground` | `{}` | 窗口背景，见 [窗口背景](#窗口背景) |
 
-## 根组件
+FBDEV 后端使用设备分辨率。
 
-`root(Widget&&)` 将组件树挂载到窗口内容区并填满。控件生命周期由窗口管理，已绑定的 `Ref` 保持关联。
+### WindowAnimation
 
-## 控制
+| 字段 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| `type` | `WindowAnimationType` | `None` | 动画类型 |
+| `duration` | `uint32_t` | `0` | 时长，毫秒；`0` 使用主题默认值 |
+| `easing` | `Ease` | `Ease::InOut` | 缓动曲线 |
 
-`title()`、`size()`、`position()` 和 `resizable()` 修改窗口属性。`size()` 的高度参数为内容区高度，borderless 时标题栏与菜单栏在此基础上叠加。
+| `WindowAnimationType` 值 | 说明 |
+| --- | --- |
+| `None` | 无动画 |
+| `Fade` | 淡入淡出 |
+| `Scale` | 从中心缩放 |
+| `ElasticScale` | 从中心弹性缩放 |
+| `Flip3D` | 3D 翻页 |
 
-`show()` 显示窗口，`hide()` 隐藏窗口，`close()` 启动关闭流程。启用退场动画时，对象在动画结束后销毁。桌面窗口还支持 `minimize()`、`maximize()` 和 `restore()`。
+## 运行时方法
 
 | 方法 | 返回 | 说明 |
 | --- | --- | --- |
-| `onCloseRequest(handler)` | `Window &` | 绑定关闭请求回调，回调接收 `WindowCloseEvent &`；重复绑定追加，任一回调调用 `cancel()` 即保留窗口 |
-| `requestBack()` | `bool` | 同步处理浮层、输入取消、局部区域和页面历史；已消费为 `true`，根页无处理时返回 `false` 且不退出应用 |
+| `root(Widget &&tree)` | `void` | 把组件树放进内容区并填满 |
+| `title(const char *)` | `Window &` | 设置标题；`nullptr` 为空标题 |
+| `title(const LocalizedText &)` | `Window &` | 设置可翻译的标题，切换语言时自动更新 |
+| `size(w, h)` | `Window &` | 设置尺寸；`h` 为内容区高度 |
+| `position(x, y)` | `Window &` | 设置位置 |
+| `resizable(bool)` | `Window &` | 是否允许改变大小 |
+| `show()`、`hide()` | `void` | 显示、隐藏 |
+| `minimize()`、`maximize()`、`restore()` | `void` | 最小化、最大化、还原；仅桌面端 |
+| `close()` | `void` | 关闭；有关闭动画时动画结束后销毁 |
+| `onCloseRequest(handler, handle)` | `Window &` | 关闭前回调，参数为 `WindowCloseEvent &`；可多次绑定 |
+| `requestBack()` | `bool` | 执行一次返回操作，见 [返回请求](/window/multi-window#返回请求) |
+| `menu(items)` | `Window &` | 设置菜单栏，见 [应用菜单栏](/window/borderless#应用菜单栏) |
+| `background(WindowBackground)` | `Window &` | 更换窗口背景；`{}` 恢复主题背景 |
+| `backgroundMode()` | `WindowBackgroundMode` | 实际使用的背景模式 |
+| `isShown()`、`isMaximized()`、`isResizable()`、`isBorderless()` | `bool` | 查询窗口状态 |
 
-`requestBack()` 的完整处理顺序见[窗口导航](/window/multi-window#返回请求)。
+## 关闭确认
 
-关闭前需要确认时，先在回调中 `cancel()`，确认完成后再次调用 `close()`：
+在回调中调用 `cancel()` 阻止关闭，用户确认后再调用 `close()`：
 
 ```cpp
-window.onCloseRequest([](WindowCloseEvent &request) { request.cancel(); });
+window.onCloseRequest([](WindowCloseEvent &request) {
+  if (hasUnsavedChanges()) {
+    request.cancel();
+    showSaveDialog();
+  }
+});
 ```
 
+任一回调调用了 `cancel()`，窗口就保留。
+
 ## 标题国际化
-
-| 方法 | 返回 | 说明 |
-| --- | --- | --- |
-| `title(const char *)` | `Window &` | 复制 UTF-8 标题并取消翻译绑定；`nullptr` 视为空标题 |
-| `title(const LocalizedText &)` | `Window &` | 复制文案描述，切换语言时更新系统窗口标题和自绘标题栏 |
-
-为已创建的窗口绑定标题：
 
 ```cpp
 window.title(tr("app.window.title", "设置"));
 ```
 
-注册语言包与切换语言见 [国际化](/core/i18n)。
+语言包注册见 [国际化](/core/i18n)。
 
 ## 窗口背景
 
-`WindowBackground` 通过 `WindowProps::background` 设置，也可在运行时替换。
-
-创建使用系统背景模糊的窗口：
-
 ```cpp
 auto &window = createWindow({
-    .title = "Editor",
-    .background = {.mode = WindowBackgroundMode::SystemBlur},
+  .title = "Editor",
+  .background = {.mode = WindowBackgroundMode::SystemBlur},
 });
 ```
 
-### WindowBackground
-
-| 字段 | 类型 | 默认值 | 说明 |
+| `WindowBackground` 字段 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
-| `image` | `BgImage` | `{}` | 仅 `Content` 模式生效；`src` 为空时使用主题背景色 |
-| `blur` | `Backdrop` | `{.opacity = 255}` | 仅窗口背景图片生效；`blurRadius` 为逻辑像素，`HIYUI_NONE_INT` 表示使用主题半径，`0` 表示显示原图 |
-| `overlay` | `Overlay` | `{}` | 遮色及其 alpha；未设置时，图片和系统模糊使用主题的 `GlassTint` 与 `WindowTintOpacity`，透明模式不遮色 |
-| `mode` | `WindowBackgroundMode` | `Content` | 背景来源 |
+| `image` | `BgImage` | `{}` | 背景图，仅 `Content` 模式；为空时使用主题背景色 |
+| `blur` | `Backdrop` | `{.opacity = 255}` | 背景图的模糊；半径为逻辑像素，`HIYUI_NONE_INT` 使用主题半径，`0` 不模糊 |
+| `overlay` | `Overlay` | `{}` | 覆盖在背景上的颜色；不设置时图片和系统模糊使用主题颜色，透明模式不覆盖 |
+| `mode` | `WindowBackgroundMode` | `Content` | 背景模式 |
 
-图片文件路径由窗口复制。图片描述符及其像素数据由调用方持有，直到背景被替换或窗口销毁。哨兵值定义见[常量与哨兵值](/core/constants)。
-
-### WindowBackgroundMode
-
-| 值 | 说明 |
+| `WindowBackgroundMode` 值 | 说明 |
 | --- | --- |
-| `Content` | 使用主题背景色或窗口内图片 |
-| `Transparent` | 透出窗口后的内容；不支持时使用主题背景色 |
-| `SystemBlur` | 系统模糊窗口后的内容；不支持或启用失败时使用不透明主题背景色 |
+| `Content` | 主题背景色或背景图 |
+| `Transparent` | 透明，可看到窗口后面的内容；不支持时使用主题背景色 |
+| `SystemBlur` | 由系统模糊窗口后面的内容；不支持时使用主题背景色 |
 
-`Transparent` 和 `SystemBlur` 仅桌面窗口支持，其他平台使用 `Content`。这两种模式忽略 `image` 和 `blur`；系统模糊强度由操作系统控制。
+`Transparent` 和 `SystemBlur` 只在桌面端可用，会忽略 `image` 和 `blur`。
 
-系统模糊在以下环境可用：启用 Aero 桌面合成的 Windows 7、提供背景模糊能力的 Windows 10 和 Windows 11、macOS、支持背景模糊协议的 X11 合成器。Windows 8/8.1 和未启用 Aero 的 Windows 7 使用不透明主题背景色。Wayland 支持透明；选择系统模糊时使用不透明主题背景色。
+| 系统 | `SystemBlur` |
+| --- | --- |
+| Windows 10、11 | 支持 |
+| Windows 7 | 开启 Aero 时支持 |
+| Windows 8、8.1 | 不支持 |
+| macOS | 支持 |
+| Linux X11 | 合成器支持模糊时可用 |
+| Linux Wayland | 不支持，透明可用 |
 
-### 运行时方法
+系统设置或窗口状态可能让模糊暂时不显示，`backgroundMode()` 只表示请求是否成功。
 
-| 方法 | 返回 | 说明 |
-| --- | --- | --- |
-| `background(WindowBackground)` | `Window &` | 替换背景并释放旧绘制资源；空配置恢复主题背景色；窗口创建失败、移出或已请求销毁时不生效 |
-| `backgroundMode()` | `WindowBackgroundMode` | 返回实际采用的模式；创建失败或窗口移出后返回 `Content` |
+背景图的文件路径会被复制；使用图片描述符时，像素数据须保持有效，直到背景被替换或窗口销毁。
 
-背景随主题、DPI、窗口尺寸和窗口动画更新，不改变文字透明度。不透明组件覆盖其所在区域的窗口背景。系统合成器可能因系统设置或窗口状态停止显示模糊，`backgroundMode()` 不保证模糊始终可见。
-
-运行时切换到透明背景，再恢复主题背景：
-
-```cpp
-window.background({.mode = WindowBackgroundMode::Transparent});
-WindowBackgroundMode active = window.backgroundMode();
-window.background({});
-```
+哨兵值见 [常量与哨兵值](/core/constants)。
 
 ## 底层对象
 
 | 方法 | 返回 | 说明 |
 | --- | --- | --- |
-| `display()` | `_lv_display_t *` | LVGL display |
-| `screenActive()` | `lv_obj_t *` | 本窗口的活动 screen，包括暂未显示的页面；窗口创建失败或移出后返回 `nullptr` |
+| `display()` | `_lv_display_t *` | LVGL 显示对象 |
+| `screenActive()` | `lv_obj_t *` | 本窗口的 LVGL 屏幕对象；窗口创建失败时为 `nullptr` |
 | `sdlWindow()` | `SDL_Window *` | SDL 窗口；非 SDL 后端为 `nullptr` |
+
+## 相关页面
+
+- [无边框窗口](/window/borderless)
+- [多窗口](/window/multi-window)
+- [Application](/core/application)

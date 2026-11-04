@@ -4,60 +4,71 @@ title: DrawCtx
 
 # DrawCtx
 
-`DrawCtx` 封装 LVGL 的底层绘制接口，用于自绘组件的 `Painter::paint()` 回调。上下文由库在绘制事件中构造并传入，只在回调内有效，不保存到回调之外。
-
-## 基本图元
-
-接口覆盖矩形、圆、线、弧、文字和图像；路径接口（`DrawPath`、`fillPath`）在启用 `LV_USE_VECTOR_GRAPHIC` 后可用。颜色使用 `0xRRGGBB`，透明度范围为 `0` 到 `255`，坐标与线宽单位为物理像素。
+`Painter::paint()` 收到的画笔，用来画矩形、圆、线、弧、文字和图片。只在 `paint()` 中有效，不能保存。
 
 ```cpp
-void drawPreview(DrawCtx &ctx) {
-  ctx.fillRect({0, 0, 160, 100}, Color(0xFFFFFF));
-  ctx.drawLine({8, 80}, {152, 20}, Color(0x3367D6), 2);
+void paint(DrawCtx &ctx, const PaintCtx &pc) override {
+  ctx.fillRect({0, 0, pc.width, pc.height}, Color(0xFFFFFF));
+  ctx.drawLine({8, 80}, {152, 20}, Color(0x3367D6), pc.px(2));
   ctx.drawText("CPU", {8, 8});
 }
 ```
 
-## 线段端点与浮点坐标
+坐标、线宽、半径、字号都是物理像素，从组件左上角算起。逻辑像素用 `pc.px()` 换算。颜色用 `Color(0xRRGGBB)`，透明度范围 `0`–`255`。
 
-| 方法 | 返回 | 说明 |
-| --- | --- | --- |
-| `drawLine(Point, Point, Color, int width)` | `void` | 整数坐标，两端不使用圆角 |
-| `drawLine(Point, Point, Color, int width, bool roundStart, bool roundEnd)` | `void` | 分别设置起点与终点圆角 |
-| `drawLine(float x1, float y1, float x2, float y2, Color, int width, bool roundStart, bool roundEnd)` | `void` | 浮点物理像素端点，保留亚像素精度 |
+## 方法
 
-以下线段使用半像素坐标，起点为圆角，终点不使用圆角。
+| 方法 | 说明 |
+| --- | --- |
+| `fillRect(rect, color)` | 填充矩形 |
+| `strokeRect(rect, color, width)` | 矩形边框 |
+| `fillRoundRect(rect, color, radius)` | 填充圆角矩形 |
+| `strokeRoundRect(rect, color, width, radius)` | 圆角矩形边框 |
+| `fillGradient(rect, from, to, vertical = true)` | 渐变矩形 |
+| `fillGradientRoundRect(rect, from, to, radius, vertical = true)` | 渐变圆角矩形 |
+| `fillCircle(center, radius, color)` | 填充圆 |
+| `drawLine(p1, p2, color, width)` | 直线，两端平头 |
+| `drawLine(p1, p2, color, width, roundStart, roundEnd)` | 直线，分别设置两端是否圆头 |
+| `drawLine(x1, y1, x2, y2, color, width, roundStart, roundEnd)` | 直线，坐标为 `float`，可画在半像素上 |
+| `drawArc(center, r, startAngle, endAngle, color, width)` | 圆弧，角度单位为度，`0` 指向右侧，顺时针 |
+| `drawArcRounded(center, r, startAngle, endAngle, color, width)` | 圆头圆弧 |
+| `fillPath(path, color)` | 填充 `DrawPath` 路径；需要 LVGL 开启 `LV_USE_VECTOR_GRAPHIC` |
+| `drawText(text, pos)` | 在 `pos` 处画文字，使用默认字号和颜色 |
+| `drawText(text, area, color, fontSize, centerH = true, centerV = true)` | 在区域内画文字 |
+| `measureText(text, fontSize, maxWidth = 0)` | 测量文字尺寸；`maxWidth` 为 `0` 时不换行 |
+| `drawImage(src, area, recolor)` | 画 `lv_image_dsc_t` 图片并着色，在区域内居中 |
+| `drawImage(buffer, area)` | 画 `ImageBuffer`，原始尺寸，在区域内居中 |
+| `drawIcon(codepoint, area, color, size, style = {})` | 画字体图标 |
+| `pushClip(rect)`、`popClip()` | 限制后续绘制的区域，须成对调用 |
+| `setOpacity(opa)` | 设置后续绘制的透明度 |
+
+## 路径
+
+`DrawPath` 用 `moveTo`、`lineTo`、`cubicTo`、`close` 描述形状，再用 `fillPath` 填充：
 
 ```cpp
-ctx.drawLine(8.5f, 20.5f, 80.5f, 20.5f, Color(0x3367D6), 2, true, false);
+DrawPath path;
+path.moveTo(0, 0);
+path.lineTo(40, 0);
+path.lineTo(20, 30);
+path.close();
+ctx.fillPath(path, Color(0x3367D6));
 ```
+
+`DrawPath` 和 `fillPath` 只在 LVGL 开启 `LV_USE_VECTOR_GRAPHIC` 时可用。
 
 ## 裁剪与透明度
 
-`pushClip(rect)` 与 `popClip()` 成对使用，限制后续绘制的区域；`setOpacity(opa)` 设置后续绘制的整体透明度。
-
 ```cpp
-ctx.pushClip(contentRect);
+ctx.pushClip(chartArea);
 ctx.setOpacity(160);
 drawSeries(ctx);
 ctx.setOpacity(255);
 ctx.popClip();
 ```
 
-## 坐标
+完整签名见 [DrawCtx API](/api-reference/draw/drawctx)。
 
-`Painter::paint()` 收到的上下文以组件左上角为原点，局部坐标自动转换到绘制层。`PaintCtx` 提供组件物理尺寸（`width`、`height`）、DPI 因子（`dpiScale`）和局部内容区（`content`），`pc.px(logical)` 把逻辑像素换算为当前组件的物理像素。
+## 相关页面
 
-## C 接口
-
-包含 `<hiyui/c/draw_ctx.h>`。C 绘制回调接收借用的 `hiyui_draw_ctx_t *`，生命周期限于当前回调。
-
-| C++ 操作 | C 函数 |
-| --- | --- |
-| 整数坐标线段 | `hiyui_draw_ctx_draw_line()` |
-| 带独立端点圆角的线段 | `hiyui_draw_ctx_draw_line_caps()` |
-| 浮点坐标线段 | `hiyui_draw_ctx_draw_line_precise()` |
-
-参数与其他图元见 [DrawCtx C 参考](/bindings/c/draw_ctx.h)。
-
-完整方法列表见 [DrawCtx API](/api-reference/draw/drawctx)。
+- [自绘组件](/widgets/custom-drawing)

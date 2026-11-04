@@ -53,3 +53,11 @@ hiyui_shadow_placement_t placement
 ```
 
 Shadow placement
+
+### spread
+
+```c
+int spread
+```
+
+外阴影扩张的逻辑像素，负值收缩。

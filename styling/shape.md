@@ -4,41 +4,53 @@ title: Shape
 
 # Shape
 
-`Shape` 是可复制的形状句柄。挂载到组件后，绘制按形状遮罩裁剪，命中测试只认可形状内的点。
+把组件裁剪成圆形、星形等形状。形状之外的区域不显示，也不响应点击。
+
+```cpp
+Shape::Circle().attach(avatar.raw());
+```
 
 ## 内置形状
 
-```cpp
-Shape circle = Shape::Circle();      // 内切于组件矩形
-Shape rounded = Shape::RoundRect(12); // 圆角半径 12 像素
-Shape star = Shape::Star(5, 0.45f);   // 五角星，内径/外径比 0.45
-```
-
-还提供 `Ellipse`（内切）、`Rect`（与组件等大）、`Triangle`（顶点朝上）、`RegularPolygon(n)`、`Diamond` 和自定义 `Polygon(vertices)`。`Polygon` 顶点使用 `[0, 1]` 归一化坐标，按顺序连线闭合。
+| 形状 | 说明 |
+| --- | --- |
+| `Circle()` | 圆形，内切于组件 |
+| `Ellipse()` | 椭圆，内切于组件 |
+| `Rect()` | 矩形，与组件等大 |
+| `RoundRect(radius)` | 圆角矩形，半径单位为像素 |
+| `Triangle()` | 三角形，顶点朝上 |
+| `Diamond()` | 菱形 |
+| `RegularPolygon(sides)` | 正多边形 |
+| `Star(points, innerRatio = 0.38f)` | 星形；`innerRatio` 为内外半径之比 |
+| `Polygon(vertices)` | 自定义多边形，顶点坐标 `0`–`1`，按顺序连接 |
 
 ## 组合
 
-`Union`、`Intersect` 和 `Subtract` 对两个形状做并、交、差运算：
+| 方法 | 结果 |
+| --- | --- |
+| `Union(a, b)` | 并集 |
+| `Intersect(a, b)` | 交集 |
+| `Subtract(a, b)` | 从 `a` 中去掉 `b` |
 
 ```cpp
-// 圆环，外圆减内圆
-Shape ring = Shape::Subtract(Shape::Circle(), Shape::Circle());
+Shape cutout = Shape::Subtract(Shape::RoundRect(16), Shape::Circle());
 ```
 
-## 挂载
-
-```cpp
-Shape::RoundRect(16).attach(card.raw());
-```
-
-遮罩跟随对象尺寸自动生成。`Shape::detach(obj)` 移除绑定，`Shape::isAttached(obj)` 查询挂载状态。对象尺寸或背景样式变化时重新生成缓存。
-
-## 查询
+## 方法
 
 | 方法 | 返回 | 说明 |
 | --- | --- | --- |
-| `contains(nx, ny)` | `bool` | 点测试，坐标为 `[0, 1]` 归一化值 |
-| `rasterize(mask, w, h)` | `void` | 输出 `w × h` 的 8 位遮罩，每字节取值 [0, 255] |
-| `valid()` | `bool` | 形状是否已初始化 |
+| `attach(obj)` | `void` | 应用到组件；组件尺寸变化时自动更新 |
+| `Shape::detach(obj)` | `void` | 移除 |
+| `Shape::isAttached(obj)` | `bool` | 是否已应用 |
+| `contains(nx, ny)` | `bool` | 点是否在形状内，坐标 `0`–`1` |
+| `rasterize(mask, w, h)` | `void` | 输出 `w × h` 字节的遮罩，每字节 `0`–`255` |
+| `Shape::rasterizeMask(obj, mask, w, h)` | `void` | 输出组件上已应用形状的遮罩 |
+| `valid()` | `bool` | 形状是否有效 |
 
-`Shape::rasterizeMask(obj, mask, w, h)` 输出已挂载到对象的形状遮罩。
+`Shape` 可以复制。
+
+## 相关页面
+
+- [Style](/styling/style)
+- [自绘组件](/widgets/custom-drawing)

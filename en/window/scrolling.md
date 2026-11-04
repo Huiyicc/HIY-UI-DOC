@@ -4,33 +4,40 @@ title: Desktop Scrolling
 
 # Desktop Scrolling
 
-Desktop scrolling means mouse wheel scrolling and auto-hiding floating scrollbars. List-type components such as VBox, HBox, FlowBox, Input, Table, Tree, and Tabs are integrated.
-
-## Container configuration
+Desktop scrolling uses mouse wheel to scroll, with floating scrollbars that auto-hide when idle.
 
 ```cpp
 VBox list({.scroll = ScrollMode::Vertical});
 list.init(parent).height(420);
 ```
 
-`ScrollMode::Off` disables scrolling; the other values (`Auto`, `Horizontal`, `Vertical`, `Both`) configure the scroll direction. A scroll range appears when the content size exceeds the viewport size.
+Content can scroll when exceeding container size.
 
-## Utility interface
+| `ScrollMode` Value | Description |
+| --- | --- |
+| `Off` | No scrolling |
+| `Auto` | Auto-select direction based on content |
+| `Horizontal` | Horizontal scrolling |
+| `Vertical` | Vertical scrolling |
+| `Both` | Both directions |
 
-Component implementations usually complete the binding in `init()`. Custom scroll containers can use the interfaces in `<hiyui/core/scroll_utils.h>` directly:
+VBox, HBox, FlowBox, Input, Table, Tree, Tabs and similar components have built-in desktop scrolling. When containers nest, scrolling applies to the innermost scrollable container under the mouse.
+
+## Custom widgets
+
+Custom drawable scrollable widgets can use functions in `<hiyui/core/scroll_utils.h>`, typically called in `init()`:
 
 | Function | Description |
 | --- | --- |
-| `enablePcScroll(obj)` | Installs desktop scrolling behavior on the object: hides the native scrollbar and creates three-state floating scrollbars |
-| `findScrollableAtPoint(parent, p)` | Finds the deepest desktop-scrollable object at the coordinates |
-| `applyScrollbarStyle(obj)` | Applies the floating scrollbar style to components that have scrollbars but no desktop scrolling enabled |
-| `updatePcScrollDir(obj)` | Creates or destroys the floating scrollbars of the corresponding axes as needed after the scroll direction changes |
-| `blockPointerDragScroll(obj)` | Prevents pointer dragging from scrolling the object; effective only in desktop compilation units |
+| `enablePcScroll(obj)` | Enable mouse wheel scrolling and floating scrollbar |
+| `updatePcScrollDir(obj)` | Call after changing scroll direction, updates scrollbar |
+| `applyScrollbarStyle(obj)` | Apply floating scrollbar style only, without enabling wheel scroll |
+| `findScrollableAtPoint(parent, p)` | Return deepest scrollable object at coordinates `p` |
+| `blockPointerDragScroll(obj)` | Disable pointer drag scrolling, desktop only |
 
-## Nested scrolling
+Scroll state auto-releases when object is deleted.
 
-When the pointer is over nested containers, event dispatch selects the innermost hit scrollable object. Propagation after reaching a boundary follows the LVGL scroll chain configuration.
+## Related Pages
 
-## Lifecycle
-
-Scroll state is bound to the LVGL object and released in the delete event when the object is deleted.
+- [Layout · Scrolling](/en/widgets/layout)
+- [Custom Drawing](/en/widgets/custom-drawing)

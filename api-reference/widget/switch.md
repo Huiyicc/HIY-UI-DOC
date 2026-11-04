@@ -90,7 +90,7 @@ Switch & model(State< bool > state, BindingHandle *handle=nullptr) &
 
 双向绑定选中状态
 
-用户切换、程序 checked 写入都经模型同步全部连接。
+用户切换、程序 checked 写入都经模型同步全部连接；状态派发期间的程序写入 不派发公开事件，被拒绝的写入丢弃该值且绑定不变。
 
 
 

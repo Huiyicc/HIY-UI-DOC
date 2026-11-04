@@ -4,41 +4,41 @@ title: Styling Overview
 
 # Styling Overview
 
-The Hiy-UI styling interface has three layers.
-
-| Layer | Type | Purpose |
-| --- | --- | --- |
-| Single state | `Style` | Background, text, border, shadow, spacing, and opacity of one state |
-| Multi-state | `StyleSet` | Nine states: normal, hovered, pressed, focused, checked, disabled, focusKey, mixed, and expanded |
-| Theme | `Theme` | Token value table and per-widget-type default StyleSets |
-
-## Usage
+Apply background, border, rounded corners, shadow and other visual properties to widgets.
 
 ```cpp
-Style panel{
+card.style({
     .bgFill = {.color = 0xFFFFFF},
     .border = {.width = 1, .color = 0xDADCE0},
     .radius = 8,
-};
-
-Card card;
-card.init(parent);
-card.style(panel);
+});
 ```
 
-A fixed appearance for a single widget uses a local `Style`. Write colors as `ThemeRole` semantic roles (such as `ThemeRole::Primary`) instead of fixed RGB, so the color follows the new theme after a theme switch. The default style of a widget category goes into a `Theme`.
+## Which one to use
 
-## Updates
+| Use case | Use |
+| --- | --- |
+| Apply appearance in one state | [Style](/en/styling/style) |
+| Apply appearance in hover, pressed, disabled etc. states separately | [StyleSet](/en/styling/style-set) |
+| Temporarily stack one style layer and undo later | [StyleOverride](/en/styling/style#styleoverride) |
+| Uniformly change colors, rounded corners, font sizes for all widgets | [Theme](/en/styling/theme) |
+| Animate color changes during state transitions | [Style Transitions](/en/styling/transition) |
+| Frosted glass, 3D tilt, theme transition animation | [Visual Effects](/en/styling/effects) |
+| Circular, star-shaped, or non-rectangular widgets | [Shape](/en/styling/shape) |
 
-`setTheme()` switches the global theme and refreshes registered widgets and theme bindings. Fixed RGB values stay unchanged; `ThemeRole` bindings take their values from the new theme.
+## Follow theme
 
-Size values in a style participate in DPI scaling and are in theme logical pixels. After layout-related style properties change at runtime, LVGL updates coordinates in the next layout cycle.
+When color is a fixed value, it stays unchanged after theme switch. When color is a `ThemeRole`, it automatically uses the new theme's color after theme switch:
 
-## Related pages
+```cpp
+title.textColor(ThemeRole::TextPrimary);
+panel.bg(ThemeRole::Surface);
+```
 
-- [Style](/en/styling/style): all fields of a single-state style.
-- [StyleSet](/en/styling/style-set): multi-state styles.
-- [Theme](/en/styling/theme): tokens, predefined themes, and switching.
-- [Style Transitions](/en/styling/transition): state change animations.
-- [Visual Effects](/en/styling/effects): frosted glass and theme switch transitions.
-- [Shape](/en/styling/shape): non-rectangular clipping and hit testing.
+Size units are logical pixels, automatically scaled with DPI.
+
+## Related Pages
+
+- [Style](/en/styling/style)
+- [Theme](/en/styling/theme)
+- [Constants](/en/core/constants)

@@ -4,42 +4,69 @@ title: Application
 
 # Application
 
-`Application` initializes the platform backend and LVGL, manages windows, and runs the event loop (the main loop that continuously dispatches input and redraws the interface). Usage: derive a subclass, create windows and widgets in `setup()`, then call `run()` from `main()`.
+Application entry point. Create a subclass, build windows and UI in `setup()`, then call `run()` in `main()`.
 
 ```cpp
-class App final : public hiyui::Application {
+class App final : public Application {
   void setup() override {
-    auto &window = createWindow({
-        .title = "Settings",
-        .width = 800,
-        .height = 600,
-    });
-
-    hiyui::Label status({.text = "Ready"});
-    status.init(window.screenActive());
-    window.root(std::move(status));
+    auto &window = createWindow({.title = "Settings", .width = 800, .height = 600});
+    window.root(VBox({.padding = 16})(Label({.text = "Ready"})));
   }
 };
 
 int main() { return App{}.run(); }
 ```
 
-## Lifecycle
+## Header
 
-`run()` calls `setup()` first, then enters the event loop. `setup()` runs once before the main loop starts.
+`#include <hiyui/hiyui.h>`
 
-`quit()` requests exiting the main loop. After `quit()` is called or all windows close, `run()` returns; it returns `0` on normal exit and `1` when FBDEV backend startup or event handling fails.
+## Methods
 
-A process creates at most one `Application`.
+| Method | Returns | Description |
+| --- | --- | --- |
+| `run()` | `int` | Calls `setup()`, enters the main loop; returns after `quit()` is called or all windows close. Returns `0` on normal exit, `1` if FBDEV startup fails or event handling throws |
+| `quit()` | `void` | Request to exit the main loop |
+| `current()` | `Application *` | Current application instance |
+| `setup()` | `void` | Override in subclass; called once before the main loop starts |
+| `createWindow(title, size)` | `Window &` | Create a window; owned and destroyed by `Application` |
+| `createWindow(WindowProps)` | `Window &` | Same as above, with complete window properties |
+| `navigate(target, transition)` | `void` | Switch to target window and record history; default `Transition::SlideLeft` |
+| `goBack(transition)` | `void` | Return to previous window; default `Transition::SlideRight` |
+| `resolveContentScale(const ScreenInfo &)` | `float` | Override as needed to return content scale factor; default `1.0` |
 
-## Windows
+One process creates one `Application`. See `WindowProps` fields in [Window Creation and Configuration](/en/window/window-api).
 
-`createWindow()` creates a window and returns `Window&`; the window is owned and destroyed by `Application`. Use the title-and-size overload or pass a `WindowProps`.
+## Transition
 
-`navigate(target)` opens the target window and records navigation history; `goBack()` returns to the previous window. The transition animation type is specified by `Transition`.
+| Value | Description |
+| --- | --- |
+| `None` | Direct switch |
+| `SlideLeft` | Slide in from right to left |
+| `SlideRight` | Slide in from left to right |
+| `SlideUp` | Slide in from bottom to top |
+| `SlideDown` | Slide in from top to bottom |
+| `Fade` | Fade in/out |
 
-## Screen scaling
+## Screen Scaling
 
-Derived classes can override `resolveContentScale(const ScreenInfo&)` to return a screen adaptation factor. The return value is clamped to `[1.0, 2.0]` and participates in size calculations before font loading and on every DPI or cross-screen change; a typical implementation derives it from the fraction of the screen width the window should occupy.
+Override `resolveContentScale()` to scale the UI based on screen size. Return value is constrained to `1.0`–`2.0`, called before loading fonts and when DPI changes or the window moves to another screen.
 
-For the full signature see [Application API](/en/api-reference/core/application).
+```cpp
+float resolveContentScale(const ScreenInfo &screen) override {
+  return screen.workW >= 2560 ? 1.25f : 1.0f;
+}
+```
+
+| `ScreenInfo` Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `displayIndex` | `int` | `0` | Display index |
+| `physW`、`physH` | `int` | `0` | Screen resolution in physical pixels |
+| `workW`、`workH` | `int` | `0` | Work area size (excluding taskbar) in physical pixels |
+| `dpr` | `float` | `1.0f` | System DPI scale factor |
+
+## Related Pages
+
+- [Quick Start](/en/guide/quick-start)
+- [Window Creation and Configuration](/en/window/window-api)
+- [Multi-Window](/en/window/multi-window)

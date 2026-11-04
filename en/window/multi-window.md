@@ -4,7 +4,7 @@ title: Multi-Window
 
 # Multi-Window
 
-`Application` can create multiple windows and manages their lifecycle.
+An application can create multiple windows and navigate between them.
 
 ```cpp
 auto &main = createWindow("Main", {960, 640});
@@ -21,44 +21,72 @@ navigate(details, Transition::SlideLeft);
 goBack(Transition::SlideRight);
 ```
 
-`navigate()` shows the window as a new page, and `goBack()` closes the current page and restores the previous one, keeping the previous page's content. Both record navigation history: navigating again to the current target adds no history entry, navigating to a page in the history truncates the entries after it, and truncation does not destroy pages. Reentrant calls during navigation are ignored.
-
-On desktop, each window is an independent native window; on Android and FBDEV, windows share a display host, `navigate()` switches the active page, and only the active page receives input. Callers use the same interface and do not hold internal navigation stack objects.
-
-## Back request
-
-The page back button calls `requestBack()` on the window it belongs to. Each request ends once it is consumed by one step.
-
-| Order | Behavior |
+| Method | Description |
 | --- | --- |
-| 1 | Handles the topmost overlay; an overlay that disallows closing or is currently closing still blocks the back request from reaching the pages behind it |
-| 2 | Cancels the current temporary input, closes the soft keyboard the platform has reported as shown, or exits input group editing state |
-| 3 | Runs back handling along the current local branch from the innermost object outward; `onBackRequest()` on the same object runs before the component default behavior |
-| 4 | Requests a page history back for the window |
+| `navigate(window, transition)` | Show `window`, record in navigation history |
+| `goBack(transition)` | Close current page, return to previous page; previous page content preserved |
 
-The local branch uses the valid focus target; without focus it uses the most recently interacted or explicitly activated visible area. `ListDetail` returns from a single-column detail to the list, and `WindowFrame` closes an open drawer. Back itself does not commit or discard business drafts; the application can show a confirmation view through the [back handler](/en/core/event-system#back-request).
+- Navigating to current page does not add history.
+- Navigating to a page already in history deletes entries after it; deleted pages are not destroyed.
+- Reentrant calls during animation are ignored.
 
-`requestBack()` returning `true` means the request was consumed; a canceled close request also counts as consumed. It returns `false` when there is nothing to go back to, the window is unavailable, or the same window is reentered. The application does not exit when the root page has nothing to handle. `goBack()` operates on the page history directly and does not run the local back flow above.
+| Platform | Behavior |
+| --- | --- |
+| Desktop | Each window is an independent system window |
+| Android, FBDEV | All windows share one screen; `navigate()` switches the displayed page; only the current page receives input |
 
-Request back on the owning window from a button:
+## Back Request
+
+Back button calls the window's `requestBack()`:
 
 ```cpp
-Button{}
-    .text("返回")
-    .init(parent)
-    .onClick([target = &window] { target->requestBack(); });
+Button({.text = "Back"})
+  .init(parent)
+  .onClick([target = &window] { target->requestBack(); });
 ```
 
-Unconsumed Escape keys on the SDL backend, the Android system back key, and the Escape/Back keys of FBDEV input feed into the same flow. Key repeat does not re-issue the request; keys already consumed by input or shortcuts do not navigate. Other hosts can call `requestBack()` explicitly.
+Each request executes the first applicable handling step:
 
-The C binding entry is `hiyui_win_request_back()`, declared in `<hiyui/c/app.h>`; it returns `1` when consumed and `0` for a null window or when nothing was handled. The local back handler uses `hiyui_wdg_on_back_request()`.
+| Order | Handling |
+| --- | --- |
+| 1 | Close topmost overlay (dialog, menu, etc.); overlays disallowing close block back |
+| 2 | End current input: cancel IME precompose, close soft keyboard, exit edit state |
+| 3 | From focused widget outward, call `onBackRequest()` and component default back behavior; example: `ListDetail` returns from details to list, `WindowFrame` closes drawer |
+| 4 | Return to previous page in navigation history |
+
+Without focus, starts from the most recently interacted area.
+
+| Return | Situation |
+| --- | --- |
+| `true` | Handled, including canceled close request |
+| `false` | Nothing to return, window unavailable, or reentered request |
+
+- On root page with nothing to handle, does not exit the application.
+- Back does not save or discard drafts. Use [`onBackRequest()`](/en/core/event-system#back-request) to show confirmation.
+- `goBack()` directly returns to previous page, bypassing the above steps.
+
+Auto-triggered by:
+
+| Platform | Key |
+| --- | --- |
+| SDL desktop | Unhandled Esc |
+| Android | System back key |
+| FBDEV | Esc, Back |
+
+Key repeat triggers once only; keys handled by input field or shortcuts do not trigger.
 
 ## Close
 
-After a window is closed, the corresponding `Window&` becomes invalid. If an event callback captures a window reference, the callback must be guaranteed not to run after the window is destroyed.
+- After window closes, the corresponding `Window&` reference becomes invalid. If a callback captures a window reference, ensure the callback does not run after the window is destroyed.
+- Last window closes triggers `Application::run()` to return.
+- `Application::quit()` closes entire application; any window canceling close cancels the quit.
 
-After the last window closes, `Application::run()` returns. `Application::quit()` closes the whole application; when any window cancels its close request, that quit closes no windows.
+## DPI
 
-## Screen adaptation
+When a window moves to a display with different DPI, the library recalculates scaling and layout auto-updates by logical size. Override `Application::resolveContentScale()` for custom scaling.
 
-When a window moves across monitors, system DPI changes trigger `resolveContentScale()` to recompute. Layout uses logical sizes, and `scaled()` converts them to the current canvas size.
+## Related Pages
+
+- [Application](/en/core/application)
+- [Window Creation and Configuration](/en/window/window-api)
+- [Events · Back Request](/en/core/event-system#back-request)

@@ -428,6 +428,22 @@ Widget & clearLayoutRules()
 
 恢复仍受控字段的 base 并移除规则及订阅，不恢复安装前的像素值。 支持挂载前调用；重复调用、无规则或已请求销毁时无操作。
 
+### boxLayout
+
+```cpp
+Widget & boxLayout(const BoxLayout &value)
+```
+
+设置组件盒布局，支持挂载前调用，重复设置替换原配置。 配置随组件保存，布局读取当前子组件与文本；无效配置和失效对象无操作。 尺寸、内边距、外边距、子项排列及溢出由配置控制；未配置的子项保留内部布局。 在 UI 线程调用，父级内容区应由应用确定；与 flow/layoutRules 不同时控制布局。
+
+### clearBoxLayout
+
+```cpp
+Widget & clearBoxLayout()
+```
+
+移除盒布局控制，恢复安装时的布局和溢出设置，尺寸恢复原组件属性；重复调用或失效对象无操作。
+
 ### layoutMetrics
 
 ```cpp

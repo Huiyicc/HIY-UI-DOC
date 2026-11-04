@@ -49,3 +49,11 @@ uint8_t tintOpacity
 ```
 
 Tint layer opacity [0,255]
+
+### sampleBehind
+
+```cpp
+bool sampleBehind
+```
+
+通过 `Style` 应用时，true 采样下方内容并保留组件背景；false 模糊显式背景，无显式背景时采样下方内容。

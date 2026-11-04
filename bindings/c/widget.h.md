@@ -25,6 +25,7 @@ title: "widget.h"
 | `HIYUI_TEXT_OVERFLOW_WRAP` = 0 |  |
 | `HIYUI_TEXT_OVERFLOW_ELLIPSIS` |  |
 | `HIYUI_TEXT_OVERFLOW_DOTS` |  |
+| `HIYUI_TEXT_OVERFLOW_CLIP` |  |
 
 ### hiyui_flex_flow_t
 
@@ -1139,6 +1140,14 @@ HIYUI_API struct _lv_obj_t *HIYUI_CALL hiyui_wdg_raw(hiyui_widget_t *w)
 ```
 
 获取底层 lv_obj_t*，允许混用裸 LVGL API
+
+### hiyui_native_wrap
+
+```c
+HIYUI_API hiyui_widget_t *HIYUI_CALL hiyui_native_wrap(struct _lv_obj_t *object)
+```
+
+将原生 lv_obj_t* 导入为组件句柄；两者为同一指针，可双向混用；NULL 返回空句柄
 
 ### hiyui_debug_print_obj
 

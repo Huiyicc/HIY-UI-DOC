@@ -4,43 +4,81 @@ title: 平台适配层
 
 # 平台适配层
 
-PAL 封装显示、输入、剪贴板、运行循环和平台能力。
+PAL 统一各平台的显示、输入、剪贴板、文件读写和 DPI。头文件为 `<hiyui/platform/pal.h>`。
+
+```cpp
+if (pal::caps().hasWindowManager) showWindowButtons();
+pal::setClipboardText("已复制");
+int px = scaled(16);   // 16 逻辑像素对应的屏幕像素
+```
 
 ## 后端
 
-平台后端由 `HIYUI_BACKEND` 选择，渲染方式由 `HIYUI_RENDER_BACKEND` 选择。OpenGL 是渲染路径，不是独立的操作系统平台后端。
+用 `HIYUI_BACKEND` 选择平台，用 `HIYUI_RENDER_BACKEND` 选择渲染方式（软件、OpenGL ES 等）。
 
-| 后端 | 目标与边界 |
-|---|---|
-| `SDL` | Windows、Linux、macOS 与 Android；窗口和输入能力随目标平台变化 |
-| `FBDEV` | Linux framebuffer／evdev；仅允许 AUTO 或 SW 渲染，默认使用点阵字体 |
-| `EMSCRIPTEN` | 浏览器宿主；未提供的环境能力保持未知 |
-| `EMBEDDED` | MCU／RTOS 接入未完成；配置阶段报错，要求补齐工具链、板级环境、PAL、显示／输入与字体资源 |
-| `CUSTOM` | 由集成方提供平台实现；该选项不表示已提供 MCU／RTOS 后端 |
+| 后端 | 平台 |
+| --- | --- |
+| `SDL` | Windows、Linux、macOS、Android |
+| `FBDEV` | Linux framebuffer 加 evdev 输入；只支持软件渲染，默认使用点阵字体 |
+| `EMSCRIPTEN` | 浏览器 |
+| `CUSTOM` | 自己实现平台接口 |
+| `EMBEDDED` | MCU/RTOS，尚未提供，选择后配置阶段报错 |
 
-具体依赖与配置约束见 [编译参数](/build/options)。
+依赖和配置见 [编译参数](/build/options)。
 
 ## 接口
 
-| 函数 | 结果 |
-| --- | --- |
-| `pal::display()` | 当前 `DisplayBackend` |
-| `pal::input()` | 当前 `InputBackend` |
-| `pal::caps()` | `SystemCaps` 能力快照 |
-| `pal::run()` | 平台事件循环；反复调用传入的回调，回调返回 false 时退出 |
-| `pal::setClipboardText()` | 写入 UTF-8 剪贴板；不支持的平台静默忽略 |
-| `pal::getClipboardText()` | 读取 UTF-8 剪贴板；不支持或内容为空时返回空串 |
+| 函数 | 返回 | 说明 |
+| --- | --- | --- |
+| `pal::display()` | `DisplayBackend &` | 当前显示后端 |
+| `pal::input()` | `InputBackend &` | 当前输入后端 |
+| `pal::caps()` | `SystemCaps` | 平台能力 |
+| `pal::run(tick)` | `void` | 主循环，反复调用 `tick`，`tick` 返回 `false` 时退出 |
+| `pal::setClipboardText(text)` | `void` | 写入剪贴板，UTF-8；平台不支持时不做任何事 |
+| `pal::getClipboardText()` | `std::string` | 读取剪贴板；平台不支持或剪贴板为空时返回空字符串 |
+| `pal::readFileBytes(path, out, maxBytes)` | `bool` | 读取文件；超过 `maxBytes` 时只读取前面部分；失败返回 `false` |
+| `pal::writeFileBytes(path, data, size)` | `bool` | 写入文件并覆盖原内容；失败返回 `false` |
 
-## 能力查询
+`Application` 已经调用了 `pal::run()`，应用一般不需要直接调用。
 
-`SystemCaps` 包含文件系统、GPU、触摸、窗口管理器、渲染后端、屏幕尺寸和 DPI。窗口透明能力通过 `DisplayBackend::surfaceCapabilities()` 查询。
+## 平台能力
 
-调用平台相关功能前检查对应能力和函数指针。FBDEV 与 Emscripten 后端没有窗口管理器，不提供最小化、最大化等桌面操作。
+`SystemCaps` 字段：
 
-页面布局通过 `layoutEnvironment(widget)` 查询局部内容尺寸、所属窗口的可用区以及输入能力，通过 `onEnvironmentChange()` 订阅变化。能力未报告时保持 `Unknown`；安全区或键盘遮挡未知时不能认定已完成避让。字段、单位与有效性见 [响应式布局](/core/responsive)。
+| 字段 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| `hasFilesystem` | `bool` | `true` | 可以访问文件 |
+| `hasGpu` | `bool` | `false` | 支持 GPU 加速 |
+| `hasTouch` | `bool` | `false` | 有触摸输入 |
+| `hasWindowManager` | `bool` | `true` | 有桌面窗口管理器 |
+| `renderBackend` | `RenderBackend` | `Software` | 当前渲染方式 |
+| `defaultDpi` | `int` | `96` | 默认 DPI |
+| `screenWidth` | `int` | `800` | 屏幕宽度，像素 |
+| `screenHeight` | `int` | `600` | 屏幕高度，像素 |
+| `dpiScale` | `float` | `1.0f` | 设备像素比 |
+
+- FBDEV 和浏览器没有窗口管理器，不能最小化或最大化窗口。
+- 窗口透明、系统模糊等能力通过 `pal::display().surfaceCapabilities` 查询。这是函数指针，平台不支持时为 `nullptr`，调用前先检查。
+- 页面布局需要的内容尺寸、可用区域和输入方式，使用 [`layoutEnvironment()`](/core/responsive#环境查询) 查询。
 
 ## 缩放
 
-`systemDpiScale()` 表示系统 DPI（系统 DPI 除以 96），`uiScale()` 表示应用屏幕适配，`dpiScale()` 为两者乘积。`scaled()` 和 `scaledF()` 将逻辑尺寸转换为画布尺寸。
+组件尺寸使用逻辑像素，显示时乘以缩放比例。
 
-`queryScreenInfo()` 返回显示器分辨率、工作区和设备像素比。应用可在 `resolveContentScale()` 中使用该信息。
+| 函数 | 说明 |
+| --- | --- |
+| `systemDpiScale()` | 系统缩放：系统 DPI 除以 96 |
+| `uiScale()` | 应用缩放，由 `Application::resolveContentScale()` 决定 |
+| `dpiScale()` | 实际缩放，等于 `systemDpiScale() × uiScale()` |
+| `scaled(px)`、`scaledF(px)` | 逻辑像素转屏幕像素 |
+| `unscaled(px)` | 屏幕像素转逻辑像素 |
+| `scaledLine(px)` | 线宽转屏幕像素，至少为 `1` |
+| `queryScreenInfo(index)` | 屏幕分辨率、工作区大小和缩放比例；`index` 默认为 `-1`，表示主屏幕 |
+
+`queryScreenInfo()` 只在 SDL 和 FBDEV 上返回实际值，其他平台返回默认值。重写 `resolveContentScale()` 可以根据屏幕大小放大界面，见 [Application](/core/application)。
+
+## 相关页面
+
+- [编译参数](/build/options)
+- [响应式布局](/core/responsive)
+- [Application](/core/application)

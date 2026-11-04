@@ -4,11 +4,9 @@ title: State and Data Binding
 
 # State and Data Binding
 
-`State<T>` represents a subscribable business state. Widgets declare persistent bindings with the `bind*` and `model*` chainable methods; business events modify only the state and the interface follows it. All State reads, writes, subscriptions and dispatching run on the UI thread.
+`State<T>` is subscribable data. Bind widgets to state; business code only changes state, UI updates automatically. All reads, writes, and subscriptions happen on the UI thread.
 
-`State` supports `int32_t`, `bool` and `std::string`; other types are rejected at compile time.
-
-## Minimal example
+`State` supports `int32_t`, `bool`, and `std::string`; other types don't compile.
 
 ```cpp
 struct SettingsModel {
@@ -34,122 +32,139 @@ void buildSettings(Widget &parent) {
 }
 ```
 
-Model fields may live in a page controller or inside the build function. Bindings and events capture State handles by value and stay valid after the build function returns.
+`State` handles are shared. Bindings and events capture them by value; they stay valid after the build function returns.
 
-## Creation and constraints
+## Creation
 
-| Creation | Behavior |
+| Way | Description |
 | --- | --- |
-| `State<T>{}` | Independent state with value `T{}`, no constraints |
-| `State<T> s(initial)` | Independent state; the initial value is normalized by the fixed rules; an invalid string initial value throws `StateError` |
-| `State<int32_t>::bounded(initial, min, max)` | Integer state with a fixed closed range; throws `StateError` when min is greater than max |
-| `State<std::string>::text(initial, rules)` | String state with fixed text rules; throws `StateError` for an invalid initial value |
+| `State<T>{}` | Initial value `T{}`, no constraints |
+| `State<T> s(initial)` | Set initial value; throws `StateError` if string is invalid UTF-8 |
+| `State<int32_t>::bounded(initial, min, max)` | Integer confined to closed range; throws `StateError` if `min` > `max` |
+| `State<std::string>::text(initial, rules)` | String state with rules; throws `StateError` if initial value is invalid |
 
-TextRules fields:
-
-| Field | Type | Default | Description |
+| `TextRules` Field | Type | Default | Description |
 | --- | --- | --- | --- |
-| `multiline` | bool | false | false converts each newline to a space, true normalizes newlines to LF; CRLF counts as one newline |
-| `maxLength` | uint32_t | 0 | Maximum Unicode code points, 0 means unlimited; truncation lands on a code point boundary |
+| `multiline` | `bool` | `false` | `false` replaces newlines with space; `true` normalizes to LF, CRLF counts as one newline |
+| `maxLength` | `uint32_t` | `0` | Maximum Unicode code points, `0` means unlimited; excess is truncated |
 
-Constraints are immutable after creation and widget bindings never modify them. Text states reject writes containing invalid UTF-8 or an embedded NUL by returning `InvalidValue`. Business validation belongs to business code, not to the state layer.
+Constraints are immutable after creation; bindings don't change them. Text state rejects invalid UTF-8 and content with NUL bytes, returning `InvalidValue`. Business validation is app code's responsibility.
 
-## Reading and writing
+## Reading and Writing
 
 | Method | Returns | Description |
 | --- | --- | --- |
-| `get()` | `T` | Returns a copy; throws `StateError` on an invalid handle |
-| `set(value)` / `operator=(value)` | `State&` | Normalizes and commits synchronously; failures throw `StateError` |
-| `trySet(value)` | `StateWriteResult` | Same commit path as `set`, returns the full result without throwing |
-| `valid()` | bool | true while the handle still owns a state node |
-| `watch(callback)` | `StateSubscription<T>` | Subscribes to later effective changes; no callback on registration |
+| `get()` | `T` | Copy of current value; throws `StateError` if handle is invalid |
+| `set(value)`, `operator=(value)` | `State &` | Write value; throws `StateError` on failure |
+| `trySet(value)` | `StateWriteResult` | Like `set`, returns result, doesn't throw |
+| `valid()` | `bool` | Whether handle is still valid |
+| `watch(callback)` | `StateSubscription<T>` | Subscribe to subsequent changes; callback not called at registration |
 
-`volume = 50` is identical to `volume.set(50)`. Use `trySet` inside event callbacks and LVGL entry points and handle the returned result; the `StateError` thrown by `set` applies to deliberate business writes.
+`volume = 50` is equivalent to `volume.set(50)`. Use `trySet` and handle the result in event callbacks and LVGL callbacks; use `set` only in deliberate business writes.
 
-StateWriteResult fields:
-
-| Field | Type | Description |
+| `StateWriteResult` Field | Type | Description |
 | --- | --- | --- |
-| `status` | `StateStatus` | Changed, Unchanged, InvalidState, InvalidValue, InvalidOperation, Cycle, OutOfMemory, CallbackFailed |
-| `normalized` | bool | The candidate value was altered by the fixed rules |
-| `committed` | bool | The candidate replaced the old value; may be true together with a failure status |
+| `status` | `StateStatus` | `Changed`, `Unchanged`, `InvalidState`, `InvalidValue`, `InvalidOperation`, `Cycle`, `OutOfMemory`, `CallbackFailed` |
+| `normalized` | `bool` | Value was modified by constraints (e.g., truncated) |
+| `committed` | `bool` | New value written; may be true even on failure |
 
-The observable order of a write is normalization, same-value comparison, cycle check, commit, widget bindings, then business subscriptions. A same-value write returns `Unchanged` and dispatches nothing. Writing a different value to a dispatching state returns `Cycle`; the same value returns `Unchanged`. There is no batching or deferred queue; consecutive writes produce separate synchronous commits.
+Write processing order: normalize by constraints → compare with old value → check for cycles → commit → update bound widgets → call `watch` callbacks.
 
-## Copy and move
+- Same-value write returns `Unchanged`, notifies no one.
+- Writing a different value to a state currently notifying returns `Cycle`; writing the same value returns `Unchanged`.
+- No batching or queueing. Consecutive writes notify separately.
 
-| Operation | Behavior |
+## Copy and Move
+
+| Operation | Result |
 | --- | --- |
-| Copy construction | Shares one state node; no second business value is created |
-| Move construction | Transfers the handle; `valid()` on the source becomes false |
-| Assignment between State handles | Unavailable, rejected at compile time |
-| `a = b.get()` | Commits the current value of b to a; the node and subscriptions of a stay intact |
+| Copy | Shares the same state node, no second copy |
+| Move | Transfers handle; source `valid()` becomes `false` |
+| `a = b` (two `State` objects) | Won't compile |
+| `a = b.get()` | Writes `b`'s current value to `a`; `a`'s subscriptions unchanged |
 
-Models containing State fields can be copy-constructed to share fields but not assigned as a whole; restore defaults by committing fields individually.
+Structs with `State` fields can be copy-constructed but not assigned as a whole. Restore defaults by writing individual fields.
 
 ## Subscriptions
 
-The `watch` callback signature is `void(const T &current, const T &previous)`; the references are valid only during the callback. Writing other states inside a callback is allowed; writing the dispatching state follows the cycle rules above.
+```cpp
+auto sub = volume.watch([](const int32_t &current, const int32_t &previous) {
+  log(previous, current);
+});
+```
 
-`StateSubscription` is a move-only scoped owner: destruction, move assignment and explicit `off()` cancel the subscription, and `off()` is repeatable. `connected()` reports the connection state and `error()` returns `InvalidState` for an invalid handle or `CallbackFailed` after a callback exception deactivates the subscription. Keep subscription handles as members of a page controller or business object.
+Callback parameters are valid only within the callback. Callbacks can write other states; writing the state currently notifying follows the cycle rules above.
 
-Subscriptions added inside a callback do not join the current dispatch; subscriptions cancelled inside a callback are skipped. When a callback throws, that subscription is deactivated and marked `CallbackFailed`, the remaining subscriptions of the same write continue, and the write result reports `CallbackFailed`.
-
-## Widget bindings
-
-`bind*` is always one-way: State changes update the property while user actions and program writes do not write the state. `model*` is always two-way: widget input is normalized by the model and synced to all connections, and the model constraints are installed. Program writes during state dispatch emit no public event; a rejected write drops the value and leaves the binding unchanged.
-
-| Widget | Method | Direction | Constraint |
-| --- | --- | --- | --- |
-| Label | `bindText(State<std::string>)` | State → text | none |
-| Label | `bindText(State<T>, converter)` | State → text or translated text | none |
-| Slider | `bindValue(State<int32_t>)` | State → value | none |
-| Slider | `model(State<int32_t>)` | two-way | `bounded` state |
-| Switch | `bindChecked(State<bool>)` | State → checked | none |
-| Switch | `model(State<bool>)` | two-way | none |
-| Input | `model(State<std::string>)` | two-way over committed text | `text`-rule state |
-
-Each method accepts an optional `BindingHandle *` out parameter. `clearValueBinding()`, `clearCheckedBinding()` and `clearTextBinding()` remove the binding and keep the currently displayed value; repeated calls do nothing.
-
-Converters return `std::string` or `LocalizedText`; a `LocalizedText` output retranslates on language change without triggering business subscriptions. Writing any State inside a converter returns `InvalidOperation`.
-
-Binding rules:
-
-- Calls before mounting are saved; the connection is established and the current value applied at mount completion. Post-mount calls apply immediately.
-- One property has at most one top-level source; rebinding replaces the previous connection, and static text, translation bindings and data bindings replace one another.
-- Under a two-way binding the program setters (`value`, `checked`, `text`, `clear`) write the model; `Notify` only controls whether that program operation emits the widget's public change event.
-- Under a one-way binding a program setter unbinds and then applies the manual value; an effective Slider `range()` change unbinds `model` but not the one-way binding.
-- An effective Input `multiline()` change unbinds `model`.
-- Input binds committed text; IME pre-edit is not written to the state. When the model value equals the source content the rewrite is skipped, preserving caret, selection and the undo stack. When the write-back of an edit-class operation (typing, pasting, inserting, undo) is rejected, the widget is restored to the model value and the binding enters Failed.
-- Slider `model` installs the model range and current value without intermediate public events; user drags and key steps write the state in real time.
-
-A widget changed by user interaction under a one-way binding diverges from the state until the next Changed write overwrites the widget. Writing the value the state already holds returns `Unchanged` and does not refresh the widget. Use `model` when the widget must always equal the state.
-
-## BindingHandle
-
-`BindingHandle` is a move-only unbind handle; destruction does not unbind.
+`StateSubscription` is move-only. Destruction, assignment from another value, or calling `off()` cancels the subscription; `off()` can be called repeatedly. Save it as a member of a page or business object.
 
 | Method | Returns | Description |
 | --- | --- | --- |
-| `off()` | void | Unbinds; repeated calls and calls after widget deletion have no extra effect |
-| `connected()` | bool | true while the binding is connected and the target is valid |
-| `phase()` | `BindingPhase` | Pending, Connected, Disconnected, TargetGone, Failed |
-| `error()` | `BindingFailReason` | None, InvalidState, ConstraintMismatch, ConvertFailed, ApplyFailed |
+| `off()` | `void` | Cancel subscription |
+| `connected()` | `bool` | Whether subscription is valid |
+| `error()` | `std::optional<StateStatus>` | `InvalidState` (invalid handle) or `CallbackFailed` (callback threw, subscription deactivated) |
 
-After rebinding a property, an old handle refers only to the old connection. The handle enters `TargetGone` after widget deletion or a destroy request and `Failed` with deactivation after an apply or convert failure.
+- Subscriptions created inside a callback don't participate in the current notification; subscriptions cancelled inside a callback are skipped.
+- If callback throws, that subscription deactivates, other subscriptions continue, write result reports `CallbackFailed`.
+
+## Widget Bindings
+
+- `bind*` is one-way: state changes update widget, user actions don't write back to state.
+- `model*` is two-way: user actions write to state after passing through state constraints, syncing all bound widgets.
+
+| Widget | Method | Direction | State Requirement |
+| --- | --- | --- | --- |
+| Label | `bindText(State<std::string>)` | State → text | none |
+| Label | `bindText(State<T>, converter)` | State → text or translation | none |
+| Slider | `bindValue(State<int32_t>)` | State → value | none |
+| Slider | `model(State<int32_t>)` | Two-way | created with `bounded` |
+| Switch | `bindChecked(State<bool>)` | State → checked | none |
+| Switch | `model(State<bool>)` | Two-way | none |
+| Input | `model(State<std::string>)` | Two-way, binds committed text | created with `text` |
+
+Each method accepts an optional `BindingHandle *` to receive an unbind handle. `clearValueBinding()`, `clearCheckedBinding()`, `clearTextBinding()` unbind while preserving the displayed value; repeated calls are no-op.
+
+Converters return `std::string` or `LocalizedText`. Returning `LocalizedText` retranslates automatically on language change. Converters must not write any state; doing so returns `InvalidOperation`.
+
+### Rules
+
+- Can be called before mounting: connection established and current value displayed at mount; calls after mount take effect immediately.
+- Each property has one source. Rebinding replaces the old; static text, translations, and state bindings replace each other.
+- Two-way: `value()`, `checked()`, `text()`, `clear()` and other setters are equivalent to writing the state. `Notify` only controls whether to emit the widget's change event.
+- One-way: calling a setter unbinds first, then sets the value.
+- `Slider::range()` change unbinds `model`, doesn't affect `bindValue`. `Input::multiline()` change unbinds `model`.
+- `Input` binds committed text; IME pre-edit content is not written to state. When content equals state value, rewrite is skipped (keeping cursor, selection, undo history). When edit operations (input, paste, undo) are rejected by state, the input widget reverts to the state value and binding enters `Failed`.
+- `Slider::model` applies the state's range and current value without events; dragging and keyboard adjustments write to state in real-time.
+- Writes triggered by program during state notification don't emit widget events. Rejected writes are discarded; binding remains unchanged.
+
+One-way binding can diverge from state until the next state change overwrites it; writing a value the state already holds returns `Unchanged`, doesn't refresh the widget. Use `model` when the widget must always equal state.
+
+## BindingHandle
+
+Move-only. Destruction doesn't unbind; call `off()` to unbind.
+
+| Method | Returns | Description |
+| --- | --- | --- |
+| `off()` | `void` | Unbind; repeated and post-deletion calls are no-op |
+| `connected()` | `bool` | Binding is active and widget still exists |
+| `phase()` | `BindingPhase` | `Pending`, `Connected`, `Disconnected`, `TargetGone`, `Failed` |
+| `error()` | `BindingFailReason` | `None`, `InvalidState`, `ConstraintMismatch`, `ConvertFailed`, `ApplyFailed` |
+
+After rebinding the same property, the old handle refers only to the old connection. After widget destruction, enters `TargetGone`; after converter or apply failure, enters `Failed` and deactivates.
 
 ## Notes
 
 :::warning
-`set` and assignment throw `StateError` on failure; use `trySet` inside LVGL event callbacks. Binding methods throw `BindingError` when constraints are missing (Slider `model` without a range, Input `model` without text rules). Exceptions thrown by a converter or a widget apply at establishment propagate unchanged, and the passed handle records `ConvertFailed` or `ApplyFailed` and is deactivated.
+- `set` and assignment throw `StateError` on failure; use `trySet` in LVGL callbacks.
+- Binding methods throw `BindingError` when required constraints are missing (`Slider::model` without range, `Input::model` without text rules).
+- Exceptions from converter or widget at binding establishment propagate; the handle records `ConvertFailed` or `ApplyFailed` and deactivates.
 :::
 
-:::warning
-State holds no theme colors, coordinates, fonts or animation intermediates; theme and DPI changes do not rebuild models. State writes apply properties synchronously while layout and drawing are handled by the main loop.
+:::info
+`State` doesn't hold theme colors, coordinates, fonts, or animation intermediate values; theme and DPI changes don't rebuild it. Writing to state updates widget properties synchronously; layout and drawing are handled by the main loop.
 :::
 
-## Related pages
+## Related Pages
 
-- [Events](/en/core/event-system.md)
-- [Widget Syntax](/en/core/syntax-design.md)
-- [Internationalization](/en/core/i18n.md)
+- [Events](/en/core/event-system)
+- [Widget Syntax](/en/core/syntax-design)
+- [Internationalization](/en/core/i18n)

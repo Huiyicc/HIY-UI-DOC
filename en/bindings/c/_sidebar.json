@@ -23,6 +23,10 @@
         "link": "/en/bindings/c/box.h"
       },
       {
+        "text": "box_layout.h",
+        "link": "/en/bindings/c/box_layout.h"
+      },
+      {
         "text": "card.h",
         "link": "/en/bindings/c/card.h"
       },
@@ -149,6 +153,18 @@
       {
         "text": "hiyui_border_t",
         "link": "/en/bindings/c/hiyui_border_t"
+      },
+      {
+        "text": "hiyui_box_edges_t",
+        "link": "/en/bindings/c/hiyui_box_edges_t"
+      },
+      {
+        "text": "hiyui_box_layout_t",
+        "link": "/en/bindings/c/hiyui_box_layout_t"
+      },
+      {
+        "text": "hiyui_box_length_t",
+        "link": "/en/bindings/c/hiyui_box_length_t"
       },
       {
         "text": "hiyui_box_props_t",
@@ -339,6 +355,42 @@
         "link": "/en/bindings/c/hiyui_hotkey_t"
       },
       {
+        "text": "hiyui_html_attribute_t",
+        "link": "/en/bindings/c/hiyui_html_attribute_t"
+      },
+      {
+        "text": "hiyui_html_component_result_t",
+        "link": "/en/bindings/c/hiyui_html_component_result_t"
+      },
+      {
+        "text": "hiyui_html_diagnostic_t",
+        "link": "/en/bindings/c/hiyui_html_diagnostic_t"
+      },
+      {
+        "text": "hiyui_html_element_t",
+        "link": "/en/bindings/c/hiyui_html_element_t"
+      },
+      {
+        "text": "hiyui_html_image_resource_t",
+        "link": "/en/bindings/c/hiyui_html_image_resource_t"
+      },
+      {
+        "text": "hiyui_html_load_options_t",
+        "link": "/en/bindings/c/hiyui_html_load_options_t"
+      },
+      {
+        "text": "hiyui_html_resource_request_t",
+        "link": "/en/bindings/c/hiyui_html_resource_request_t"
+      },
+      {
+        "text": "hiyui_html_stylesheet_resource_t",
+        "link": "/en/bindings/c/hiyui_html_stylesheet_resource_t"
+      },
+      {
+        "text": "hiyui_html_tag_mapping_t",
+        "link": "/en/bindings/c/hiyui_html_tag_mapping_t"
+      },
+      {
         "text": "hiyui_icon_props_t",
         "link": "/en/bindings/c/hiyui_icon_props_t"
       },
@@ -389,6 +441,14 @@
       {
         "text": "hiyui_line_chart_props_t",
         "link": "/en/bindings/c/hiyui_line_chart_props_t"
+      },
+      {
+        "text": "hiyui_list_block_item_props_t",
+        "link": "/en/bindings/c/hiyui_list_block_item_props_t"
+      },
+      {
+        "text": "hiyui_list_block_props_t",
+        "link": "/en/bindings/c/hiyui_list_block_props_t"
       },
       {
         "text": "hiyui_list_color_t",
@@ -549,6 +609,22 @@
       {
         "text": "hiyui_rich_node_t",
         "link": "/en/bindings/c/hiyui_rich_node_t"
+      },
+      {
+        "text": "hiyui_rich_text_props_t",
+        "link": "/en/bindings/c/hiyui_rich_text_props_t"
+      },
+      {
+        "text": "hiyui_rich_text_run_t",
+        "link": "/en/bindings/c/hiyui_rich_text_run_t"
+      },
+      {
+        "text": "hiyui_rich_text_span_t",
+        "link": "/en/bindings/c/hiyui_rich_text_span_t"
+      },
+      {
+        "text": "hiyui_rich_text_style_t",
+        "link": "/en/bindings/c/hiyui_rich_text_style_t"
       },
       {
         "text": "hiyui_scroll_metrics_t",
@@ -783,6 +859,10 @@
         "link": "/en/bindings/c/hiyui_window_frame_props_t"
       },
       {
+        "text": "hiyui_window_system_info_t",
+        "link": "/en/bindings/c/hiyui_window_system_info_t"
+      },
+      {
         "text": "hiyui_xml_attr_t",
         "link": "/en/bindings/c/hiyui_xml_attr_t"
       },
@@ -871,6 +951,10 @@
         "link": "/en/bindings/c/hiyui_xml_widget_spec_t"
       },
       {
+        "text": "html.h",
+        "link": "/en/bindings/c/html.h"
+      },
+      {
         "text": "i18n.h",
         "link": "/en/bindings/c/i18n.h"
       },
@@ -889,6 +973,10 @@
       {
         "text": "list.h",
         "link": "/en/bindings/c/list.h"
+      },
+      {
+        "text": "list_block.h",
+        "link": "/en/bindings/c/list_block.h"
       },
       {
         "text": "lottie.h",
@@ -921,6 +1009,10 @@
       {
         "text": "rich_node.h",
         "link": "/en/bindings/c/rich_node.h"
+      },
+      {
+        "text": "rich_text.h",
+        "link": "/en/bindings/c/rich_text.h"
       },
       {
         "text": "shader_surface.h",

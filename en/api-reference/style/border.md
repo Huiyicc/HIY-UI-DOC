@@ -27,3 +27,11 @@ RGBA color
 ```
 
 Border color
+
+### sides
+
+```cpp
+BorderSide sides
+```
+
+Unset 保留组件边框侧边配置。

@@ -10,7 +10,7 @@ title: "Style"
 
 Unified style structure describing all visual properties of a component
 
-Draw order is BgImage, BgFill, Backdrop, Overlay, then content. Unset fields do not override existing styles.
+Ordinary backgrounds draw the fill then the image, followed by borders and content; own-source blur composites the image then the fill. Unset fields do not override existing styles.
 
 
 StyleSet for multi-state styling
@@ -151,6 +151,14 @@ Shadow shadow
 
 Shadow configuration
 
+### lineHeightPx
+
+```cpp
+float lineHeightPx
+```
+
+绝对逻辑行高，有限值 0 至 1000000；负值不设置，0 恢复字体行高，与 lineHeight 后设置者生效。
+
 ## Public Methods
 
 ### with
@@ -161,7 +169,7 @@ Style with(Style override) const
 
 Compile-time style merge, returns a new merged Style
 
-Overwrites fields that are set in override onto this Style. Unset markers: color fields use HIYUI_NONE, numeric fields use HIYUI_NONE_INT, bgImage uses empty src, gradient uses dir None, all other values including 0 overwrite. backdrop, bgImage, gradient and shadow replace the whole group once set. Shadow counts as set when opacity is set or color carries an alpha channel.
+Overwrites fields that are set in override onto this Style. Unset markers: color fields use HIYUI_NONE, numeric fields use HIYUI_NONE_INT, bgImage uses empty src with clear false, gradient uses dir None, all other values including 0 overwrite. backdrop, bgImage, gradient and shadow replace the whole group once set. Shadow counts as set when opacity is set or color carries an alpha channel.
 
 
 The merged new style, this is not modified

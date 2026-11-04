@@ -36,6 +36,10 @@ FFmpeg 视频功能，不表示硬件解码可用。
 
 当前构建配置包含诊断功能。
 
+### HIYUI_C_CAP_HTML_LAYOUT
+
+HTML 布局功能。
+
 ## 函数
 
 ### hiyui_c_abi_version
@@ -46,7 +50,7 @@ uint32_t hiyui_c_abi_version(void)
 
 查询运行库的 ABI 版本，独立于产品版本。
 
-**返回值：** 0 表示实验期，两个 0 相等不代表运行库可互换。
+**返回值：** 正式发布前保持为 1。
 
 ### hiyui_c_interface_fingerprint
 

@@ -137,3 +137,11 @@ Button & stateImage(StyleState state, const void *src) &
 
 
 **返回值：** 当前组件
+
+### textOverflow
+
+```cpp
+Button & textOverflow(TextOverflow value) &
+```
+
+设置按钮自有文本的换行与裁剪方式，重建图标或文本后继续生效。

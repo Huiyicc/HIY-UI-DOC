@@ -10,7 +10,7 @@ title: "Image"
 
 图片显示组件
 
-支持文件路径和 lv_image_dsc_t* 内嵌资源两种图片源。 Windows 路径会自动转换为 LVGL FS 格式。
+支持文件路径和 lv_image_dsc_t* 内嵌资源两种图片源。 Windows 路径会自动转换为 LVGL FS 格式。 静态位图设置 boxLayout 后，源像素作为逻辑尺寸参与自动测量，单边自动尺寸保持比例；非 Tile 模式在内容区域内绘制。
 
 
 
