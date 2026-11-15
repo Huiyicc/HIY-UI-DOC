@@ -663,6 +663,14 @@
         "link": "/api-reference/style/styleset"
       },
       {
+        "text": "StyleSheetIssue",
+        "link": "/api-reference/style/stylesheetissue"
+      },
+      {
+        "text": "StyleSheetResult",
+        "link": "/api-reference/style/stylesheetresult"
+      },
+      {
         "text": "TextFontSource",
         "link": "/api-reference/style/textfontsource"
       },
@@ -981,6 +989,30 @@
         "link": "/api-reference/widget/flowboxprops"
       },
       {
+        "text": "FlowContainer",
+        "link": "/api-reference/widget/flowcontainer"
+      },
+      {
+        "text": "FlowContainerProps",
+        "link": "/api-reference/widget/flowcontainerprops"
+      },
+      {
+        "text": "FlowCtx",
+        "link": "/api-reference/widget/flowctx"
+      },
+      {
+        "text": "FlowEndpoint",
+        "link": "/api-reference/widget/flowendpoint"
+      },
+      {
+        "text": "FlowRunEvent",
+        "link": "/api-reference/widget/flowrunevent"
+      },
+      {
+        "text": "FlowValue",
+        "link": "/api-reference/widget/flowvalue"
+      },
+      {
         "text": "FrameContent",
         "link": "/api-reference/widget/framecontent"
       },
@@ -1211,6 +1243,10 @@
       {
         "text": "MessageBoxProps",
         "link": "/api-reference/widget/messageboxprops"
+      },
+      {
+        "text": "NodeType",
+        "link": "/api-reference/widget/nodetype"
       },
       {
         "text": "Pagination",
@@ -1773,6 +1809,18 @@
         "link": "/api-reference/widget/windowframeprops"
       },
       {
+        "text": "Workflow",
+        "link": "/api-reference/widget/workflow"
+      },
+      {
+        "text": "WorkflowCanvas",
+        "link": "/api-reference/widget/workflowcanvas"
+      },
+      {
+        "text": "WorkflowCanvasProps",
+        "link": "/api-reference/widget/workflowcanvasprops"
+      },
+      {
         "text": "detail::BindingHandleAccess",
         "link": "/api-reference/widget/detail_bindinghandleaccess"
       },
@@ -1819,6 +1867,14 @@
       {
         "text": "detail::FileDialogCallback",
         "link": "/api-reference/widget/detail_filedialogcallback"
+      },
+      {
+        "text": "detail::FlowRunEventSlot",
+        "link": "/api-reference/widget/detail_flowruneventslot"
+      },
+      {
+        "text": "detail::FlowRunEventSlotModel",
+        "link": "/api-reference/widget/detail_flowruneventslotmodel"
       },
       {
         "text": "detail::ImageSource",

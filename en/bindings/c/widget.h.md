@@ -961,6 +961,30 @@ HIYUI_API void HIYUI_CALL hiyui_wdg_opacity(hiyui_widget_t *w, int opa)
 HIYUI_API void HIYUI_CALL hiyui_wdg_underline(hiyui_widget_t *w, int on)
 ```
 
+### hiyui_wdg_style_id
+
+```c
+HIYUI_API void HIYUI_CALL hiyui_wdg_style_id(hiyui_widget_t *w, const char *id)
+```
+
+Sets the stylesheet selector identity #id, NULL or an empty string clears it. A repeated call replaces the value; a NULL widget does nothing.
+
+### hiyui_wdg_add_style_class
+
+```c
+HIYUI_API void HIYUI_CALL hiyui_wdg_add_style_class(hiyui_widget_t *w, const char *classes)
+```
+
+Appends stylesheet selector classes, multiple names are space separated, duplicates are not accumulated. A NULL widget or text does nothing.
+
+### hiyui_wdg_set_style_sheet
+
+```c
+HIYUI_API hiyui_stylesheet_result_t *HIYUI_CALL hiyui_wdg_set_style_sheet(hiyui_widget_t *w, const char *css)
+```
+
+Parses CSS and applies it to the widget and all descendants as a snapshot at call time. Returns a result handle released with hiyui_stylesheet_result_destroy; a NULL widget returns NULL and a disabled build reports FEATURE_DISABLED.
+
 ### hiyui_wdg_apply_style
 
 ```c

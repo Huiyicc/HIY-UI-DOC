@@ -860,6 +860,44 @@ Widget & surface(SurfaceRole role)
 
 绑定随主题和 DPI 更新的表面材质，文字与布局保持不变。 重复调用替换原绑定；后续显式设置默认状态背景解除材质绑定。 可在挂载前配置，对象删除时自动解绑。
 
+### widgetType
+
+```cpp
+WidgetType widgetType() const
+```
+
+返回组件类型标识，未设置类型的派生组件返回 Base。
+
+### styleId
+
+```cpp
+Widget & styleId(std::string_view id)
+```
+
+设置样式表选择器身份 #id
+
+仅用于 setStyleSheet 的选择器匹配，不参与布局与查询；可在挂载前配置， 重复调用替换原值，对象删除时自动清除。
+
+### styleClass
+
+```cpp
+Widget & styleClass(std::string_view classes)
+```
+
+追加样式表选择器类 .class
+
+多个类以空格分隔或多次调用追加，重复类名不叠加；可在挂载前配置， 对象删除时自动清除。
+
+### setStyleSheet
+
+```cpp
+StyleSheetResult setStyleSheet(std::string_view css)
+```
+
+解析 CSS 并应用到自身与全部后代
+
+作用于调用时刻已存在的组件快照，之后新挂载的子组件不自动应用，再次调用即可刷新。 按选择器特异度与源顺序合并到已有显式样式，颜色值支持主题色名并随主题切换重着色， `default` 值恢复主题默认；要求组件已初始化，未初始化时返回错误且不应用。 编译期未启用 HTML 布局时返回 FeatureDisabled 诊断。
+
 ### isBgOverridden
 
 ```cpp
@@ -1621,6 +1659,14 @@ void moveToIndex(int index) const
 | `index` | 目标索引，0 = 最底层，-1 = 从末尾计数 |
 
 ## 保护方法
+
+### setWidgetType
+
+```cpp
+void setWidgetType(WidgetType type)
+```
+
+设置组件类型并登记到样式表类型选择器注册表
 
 ### create
 

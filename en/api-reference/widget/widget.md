@@ -827,6 +827,44 @@ Widget & surface(SurfaceRole role)
 
 Binds a surface material that updates with theme and DPI; text and layout are unchanged. A repeated call replaces the previous binding; a later explicit default-state background releases the material binding. Can be configured before mounting; unbinds automatically when the object is deleted.
 
+### widgetType
+
+```cpp
+WidgetType widgetType() const
+```
+
+Returns the widget type; derived widgets without a set type return Base.
+
+### styleId
+
+```cpp
+Widget & styleId(std::string_view id)
+```
+
+Sets the stylesheet selector identity #id
+
+Used only for setStyleSheet selector matching, not for layout or lookup; configurable before mounting, a repeated call replaces the value and it is cleared when the object is deleted.
+
+### styleClass
+
+```cpp
+Widget & styleClass(std::string_view classes)
+```
+
+Appends stylesheet selector classes .class
+
+Multiple classes are space separated or appended by repeated calls, duplicate names are not accumulated; configurable before mounting and cleared when the object is deleted.
+
+### setStyleSheet
+
+```cpp
+StyleSheetResult setStyleSheet(std::string_view css)
+```
+
+Parses CSS and applies it to itself and all descendants
+
+Applies to the snapshot of existing components at call time; children mounted later are not styled until the call is repeated. Declarations merge into existing explicit styles by selector specificity and source order, theme color names re-resolve on theme switch, and `default` restores theme defaults; the widget must be initialized, otherwise an error is returned and nothing is applied. Returns a FeatureDisabled diagnostic when HTML layout is disabled at compile time.
+
 ### isBgOverridden
 
 ```cpp
@@ -1482,6 +1520,14 @@ Moves the component to the given index within its parent
 Target index; 0 = bottom, -1 = counted from the end
 
 ## Protected Methods
+
+### setWidgetType
+
+```cpp
+void setWidgetType(WidgetType type)
+```
+
+Sets the widget type and registers it for stylesheet type selectors
 
 ### create
 

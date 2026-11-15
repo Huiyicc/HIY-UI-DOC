@@ -83,6 +83,30 @@ void fillCircle(Point center, int radius, Color c)
 |---|---|
 | `radius` | 半径，单位像素 |
 
+## 路径
+
+路径方法在 LVGL 关闭 `LV_USE_VECTOR_GRAPHIC` 时不可用。
+
+### fillPath
+
+```cpp
+void fillPath(const DrawPath &path, Color c)
+```
+
+填充路径
+
+### strokePath
+
+```cpp
+void strokePath(const DrawPath &path, Color c, float width)
+```
+
+描边路径，圆头端点与圆角连接
+
+| 参数 | 说明 |
+|---|---|
+| `width` | 描边宽度，单位物理像素 |
+
 ## 线条
 
 ### drawLine

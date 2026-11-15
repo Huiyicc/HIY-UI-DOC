@@ -50,7 +50,7 @@ int width
 int height
 ```
 
-滑块轨道高度
+滑块轨道高度；flex 布局中的组件占位高度包含手柄
 
 ### activeColor
 

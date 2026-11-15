@@ -59,3 +59,13 @@ bool find(const char *name, WidgetType &out) const
 按名称查询已注册 id
 
 **返回值：** 未注册返回 false
+
+### nameOf
+
+```cpp
+const char * nameOf(WidgetType type) const
+```
+
+查询已注册类型的名称
+
+**返回值：** 注册名的借用指针，非用户类型或未注册返回 nullptr

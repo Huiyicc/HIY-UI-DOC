@@ -327,6 +327,22 @@
         "link": "/bindings/c/hiyui_float_label_input_props_t"
       },
       {
+        "text": "hiyui_flow_container_props_t",
+        "link": "/bindings/c/hiyui_flow_container_props_t"
+      },
+      {
+        "text": "hiyui_flow_endpoint_t",
+        "link": "/bindings/c/hiyui_flow_endpoint_t"
+      },
+      {
+        "text": "hiyui_flow_run_event_t",
+        "link": "/bindings/c/hiyui_flow_run_event_t"
+      },
+      {
+        "text": "hiyui_flow_value_t",
+        "link": "/bindings/c/hiyui_flow_value_t"
+      },
+      {
         "text": "hiyui_flowbox_props_t",
         "link": "/bindings/c/hiyui_flowbox_props_t"
       },
@@ -515,6 +531,10 @@
         "link": "/bindings/c/hiyui_message_box_props_t"
       },
       {
+        "text": "hiyui_node_type_t",
+        "link": "/bindings/c/hiyui_node_type_t"
+      },
+      {
         "text": "hiyui_pagination_props_t",
         "link": "/bindings/c/hiyui_pagination_props_t"
       },
@@ -681,6 +701,10 @@
       {
         "text": "hiyui_style_t",
         "link": "/bindings/c/hiyui_style_t"
+      },
+      {
+        "text": "hiyui_stylesheet_issue_t",
+        "link": "/bindings/c/hiyui_stylesheet_issue_t"
       },
       {
         "text": "hiyui_switch_props_t",
@@ -863,6 +887,10 @@
         "link": "/bindings/c/hiyui_window_system_info_t"
       },
       {
+        "text": "hiyui_workflow_canvas_props_t",
+        "link": "/bindings/c/hiyui_workflow_canvas_props_t"
+      },
+      {
         "text": "hiyui_xml_attr_t",
         "link": "/bindings/c/hiyui_xml_attr_t"
       },
@@ -1031,6 +1059,10 @@
         "link": "/bindings/c/style.h"
       },
       {
+        "text": "stylesheet.h",
+        "link": "/bindings/c/stylesheet.h"
+      },
+      {
         "text": "svg.h",
         "link": "/bindings/c/svg.h"
       },
@@ -1085,6 +1117,10 @@
       {
         "text": "widget.h",
         "link": "/bindings/c/widget.h"
+      },
+      {
+        "text": "workflow.h",
+        "link": "/bindings/c/workflow.h"
       },
       {
         "text": "xml.h",

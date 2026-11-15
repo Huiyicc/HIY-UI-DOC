@@ -33,6 +33,7 @@ void paint(DrawCtx &ctx, const PaintCtx &pc) override {
 | `drawArc(center, r, startAngle, endAngle, color, width)` | 圆弧，角度单位为度，`0` 指向右侧，顺时针 |
 | `drawArcRounded(center, r, startAngle, endAngle, color, width)` | 圆头圆弧 |
 | `fillPath(path, color)` | 填充 `DrawPath` 路径；需要 LVGL 开启 `LV_USE_VECTOR_GRAPHIC` |
+| `strokePath(path, color, width)` | 描边 `DrawPath` 路径，圆头端点与圆角连接；需要 LVGL 开启 `LV_USE_VECTOR_GRAPHIC` |
 | `drawText(text, pos)` | 在 `pos` 处画文字，使用默认字号和颜色 |
 | `drawText(text, area, color, fontSize, centerH = true, centerV = true)` | 在区域内画文字 |
 | `measureText(text, fontSize, maxWidth = 0)` | 测量文字尺寸；`maxWidth` 为 `0` 时不换行 |
@@ -44,7 +45,7 @@ void paint(DrawCtx &ctx, const PaintCtx &pc) override {
 
 ## 路径
 
-`DrawPath` 用 `moveTo`、`lineTo`、`cubicTo`、`close` 描述形状，再用 `fillPath` 填充：
+`DrawPath` 用 `moveTo`、`lineTo`、`cubicTo`、`close` 描述形状，再用 `fillPath` 填充或 `strokePath` 描边：
 
 ```cpp
 DrawPath path;
@@ -55,7 +56,7 @@ path.close();
 ctx.fillPath(path, Color(0x3367D6));
 ```
 
-`DrawPath` 和 `fillPath` 只在 LVGL 开启 `LV_USE_VECTOR_GRAPHIC` 时可用。
+`DrawPath`、`fillPath` 和 `strokePath` 只在 LVGL 开启 `LV_USE_VECTOR_GRAPHIC` 时可用。
 
 ## 裁剪与透明度
 

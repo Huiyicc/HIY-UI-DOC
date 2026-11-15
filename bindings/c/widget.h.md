@@ -985,6 +985,30 @@ HIYUI_API void HIYUI_CALL hiyui_wdg_opacity(hiyui_widget_t *w, int opa)
 HIYUI_API void HIYUI_CALL hiyui_wdg_underline(hiyui_widget_t *w, int on)
 ```
 
+### hiyui_wdg_style_id
+
+```c
+HIYUI_API void HIYUI_CALL hiyui_wdg_style_id(hiyui_widget_t *w, const char *id)
+```
+
+设置样式表选择器身份 #id，NULL 或空串清除；重复调用替换，NULL 组件无操作。
+
+### hiyui_wdg_add_style_class
+
+```c
+HIYUI_API void HIYUI_CALL hiyui_wdg_add_style_class(hiyui_widget_t *w, const char *classes)
+```
+
+追加样式表选择器类，多个类以空格分隔，重复类名不叠加；NULL 组件或文本无操作。
+
+### hiyui_wdg_set_style_sheet
+
+```c
+HIYUI_API hiyui_stylesheet_result_t *HIYUI_CALL hiyui_wdg_set_style_sheet(hiyui_widget_t *w, const char *css)
+```
+
+解析 CSS 并应用到组件及其全部后代，作用调用时刻快照；返回需 hiyui_stylesheet_result_destroy 释放的结果句柄，NULL 组件返回 NULL，未启用编译开关时结果含 FEATURE_DISABLED 诊断。
+
 ### hiyui_wdg_apply_style
 
 ```c

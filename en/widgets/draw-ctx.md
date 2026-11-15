@@ -33,6 +33,7 @@ Coordinates, line width, radius, and font size are all physical pixels, measured
 | `drawArc(center, r, startAngle, endAngle, color, width)` | Arc, angles in degrees, `0` points right, clockwise |
 | `drawArcRounded(center, r, startAngle, endAngle, color, width)` | Rounded arc |
 | `fillPath(path, color)` | Fill `DrawPath` path; requires LVGL with `LV_USE_VECTOR_GRAPHIC` enabled |
+| `strokePath(path, color, width)` | Stroke `DrawPath` path with round caps and joins; requires LVGL with `LV_USE_VECTOR_GRAPHIC` enabled |
 | `drawText(text, pos)` | Draw text at `pos`, using default font size and color |
 | `drawText(text, area, color, fontSize, centerH = true, centerV = true)` | Draw text in area |
 | `measureText(text, fontSize, maxWidth = 0)` | Measure text size; `maxWidth` of `0` means no wrapping |
@@ -44,7 +45,7 @@ Coordinates, line width, radius, and font size are all physical pixels, measured
 
 ## Paths
 
-`DrawPath` describes shape with `moveTo`、`lineTo`、`cubicTo`、`close`, then fill with `fillPath`:
+`DrawPath` describes shape with `moveTo`、`lineTo`、`cubicTo`、`close`, then fill with `fillPath` or stroke with `strokePath`:
 
 ```cpp
 DrawPath path;
@@ -55,7 +56,7 @@ path.close();
 ctx.fillPath(path, Color(0x3367D6));
 ```
 
-`DrawPath` and `fillPath` are available only when LVGL has `LV_USE_VECTOR_GRAPHIC` enabled.
+`DrawPath`, `fillPath` and `strokePath` are available only when LVGL has `LV_USE_VECTOR_GRAPHIC` enabled.
 
 ## Clipping and Opacity
 

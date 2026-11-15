@@ -53,3 +53,13 @@ bool find(const char *name, WidgetType &out) const
 Queries the registered id by name
 
 Returns false when unregistered
+
+### nameOf
+
+```cpp
+const char * nameOf(WidgetType type) const
+```
+
+Queries the name of a registered type
+
+Borrowed pointer to the registered name, nullptr for non-user or unregistered types
