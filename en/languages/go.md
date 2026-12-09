@@ -85,9 +85,10 @@ For `ui` uncovered features, get underlying handle with `Widget.Handle()` and ca
 | Item | Rule |
 | --- | --- |
 | Create component | `ui.New<Component>(parent, <Component>Props{...})` |
-| Props zero value | Equals default |
+| Props zero value | Equals default except for configurations requiring initialization |
 | Bool fields defaulting true | Use `*bool`; `nil` means default |
 | Props needing init | `RichTextProps`, `ListBlockProps`, `ListBlockItemProps` use corresponding `Default*Props()`; bool fields use `BoolTrue`, `BoolFalse` |
+| ComboChart configuration | `DefaultComboChartProps()`, `DefaultComboSeries()`, `DefaultComboAxis()`; boolean fields use `bool` |
 | Setter | Chain returns component |
 | Getter | No `Get` prefix |
 | Duration | `time.Duration` |
@@ -207,6 +208,26 @@ py scripts/export.py ast --output tmp/hiyui-c-api.json      # Export C interface
 Default icon header `test/cmake-build-debug/hiyui/binding/c/icon_gen/hiyui-c/public/icon_codepoints.h`.
 
 `ui` package hand-written; needs update after C interface changes.
+
+## ComboChart
+
+Start with `ui.DefaultComboChartProps()`, `ui.DefaultComboSeries()` and `ui.DefaultComboAxis()`, then change fields. Boolean fields use plain `bool`; `false` explicitly disables a feature.
+
+Create a curve with three category values:
+
+```go
+props := ui.DefaultComboChartProps()
+props.PointCount = 3
+chart := ui.NewComboChart(parent, props)
+series := ui.DefaultComboSeries()
+series.Type = ui.ComboSeriesCurve
+index := chart.AddSeries(series)
+chart.SetData(index, []int32{10, ui.ChartPointNone, 30})
+```
+
+`SetData(index, nil)` clears data and `SetXLabels(nil)` restores numeric labels. `SetYAxis` and `SetY2Axis` configure automatic or manual ranges. `SetViewport` and `ViewAll` control the shared viewport. `BindSeriesName`, `BindAxisLabel` and `BindAxisUnit` update on language changes, alongside title and category-label bindings.
+
+`OnSelect(func(ui.ComboChartSelection))` returns `*ui.Subscription`, or `nil` on failure. `DataIndex` is a zero-based category index or `ui.ChartCategoryNone`; `Locked` is the lock state. `Cancel()` detaches and releases the subscription; do not reuse it afterward. See [ComboChart](/en/widgets/advanced#combochart).
 
 ## Related Pages
 

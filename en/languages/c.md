@@ -48,7 +48,7 @@ int main(void) { return hiyui_run(setup, NULL); }
 | Threading | Call only on UI thread, except ABI query and `hiyui_post_ui()` |
 | Callbacks | Declared as `HIYUI_CALL`; `__stdcall` on Windows |
 | Strings | Input and return as UTF-8; input is copied at call time |
-| Props | Pass `NULL` for defaults; `0` in struct represents default for that field |
+| Props | Pass `NULL` for defaults; except for structs requiring initialization below, `0` represents the field default |
 | Tri-state bool | `HIYUI_BOOL_DEFAULT` is `0`, `HIYUI_BOOL_FALSE` is `-1`, `HIYUI_BOOL_TRUE` is `1` |
 | Widget handles | Managed by parent; destroyed with parent; use `hiyui_wdg_destroy()` for explicit deletion |
 | Save widget across callbacks | Use `hiyui_ref_create()`; `hiyui_ref_get()` returns `NULL` after destruction |
@@ -61,6 +61,7 @@ These structs have non-zero defaults. Call their init function before use, then 
 
 | Struct | Init |
 | --- | --- |
+| `hiyui_combo_chart_props_t`、`hiyui_combo_series_t`、`hiyui_combo_axis_t` | `hiyui_combo_chart_props_init()`、`hiyui_combo_series_init()`、`hiyui_combo_axis_init()` |
 | `hiyui_box_layout_t` | `hiyui_box_layout_init()` |
 | `hiyui_layout_values_t`, `hiyui_layout_rule_t`, `hiyui_layout_rules_t` | `hiyui_layout_values_init()`, `hiyui_layout_rule_init()`, `hiyui_layout_rules_init()` |
 | `hiyui_list_detail_props_t` | `hiyui_list_detail_props_init()` |
@@ -337,6 +338,29 @@ cmake --build build --target demo_c_gallery
 ```
 
 Source in `binding/c/demo/`; one component per page in `pages/`.
+
+## ComboChart
+
+Initialize `hiyui_combo_chart_props_t`, `hiyui_combo_series_t` and `hiyui_combo_axis_t` with `hiyui_combo_chart_props_init()`, `hiyui_combo_series_init()` and `hiyui_combo_axis_init()`. Numeric fields are used as supplied: color `0` is black and opacity `0` is transparent.
+
+Create a bar series:
+
+```c
+hiyui_combo_chart_props_t props;
+hiyui_combo_chart_props_init(&props);
+props.point_count = 3;
+hiyui_widget_t *chart = hiyui_combo_chart_create(parent, &props);
+hiyui_combo_series_t series;
+hiyui_combo_series_init(&series);
+series.type = HIYUI_COMBO_SERIES_BAR;
+int index = hiyui_combo_chart_add_series(chart, &series);
+```
+
+Overlay `HIYUI_COMBO_SERIES_LINE`, `HIYUI_COMBO_SERIES_CURVE` and `HIYUI_COMBO_SERIES_BAR`. Secondary-axis series require `dual_y_axis = HIYUI_BOOL_TRUE`. `hiyui_combo_chart_set_data(chart, index, NULL, 0)` clears data; `HIYUI_CHART_POINT_NONE` denotes a missing value.
+
+`hiyui_combo_chart_on_select()` passes a zero-based category index, tri-state lock value and user data. Compare `locked` to `HIYUI_BOOL_TRUE`. Pass the address of a `NULL` event handle for independent detachment, then release it with `hiyui_event_handle_destroy()`. Repeated registrations add subscriptions.
+
+Title, series names, category labels, axis titles and units support `bind_*` translation bindings. See [ComboChart](/en/widgets/advanced#combochart) for configuration and behavior.
 
 ## Related Pages
 

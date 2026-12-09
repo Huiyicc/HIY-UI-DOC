@@ -85,9 +85,10 @@ DLL 版本过旧时 `Load()` 返回错误并提示重新构建。
 | 项目 | 规则 |
 | --- | --- |
 | 创建组件 | `ui.New<组件>(parent, <组件>Props{...})` |
-| Props 零值 | 等于默认值 |
+| Props 零值 | 需要初始化的配置除外，其余等于默认值 |
 | 默认为 `true` 的布尔字段 | 使用 `*bool`，`nil` 表示默认 |
 | 需要初始化的 Props | `RichTextProps`、`ListBlockProps`、`ListBlockItemProps` 用对应的 `Default*Props()`，布尔字段用 `BoolTrue`、`BoolFalse` |
+| 组合图配置 | `DefaultComboChartProps()`、`DefaultComboSeries()`、`DefaultComboAxis()`；布尔字段用 `bool` |
 | setter | 链式返回组件 |
 | getter | 不加 `Get` 前缀 |
 | 时长 | `time.Duration` |
@@ -207,6 +208,26 @@ py scripts/export.py ast --output tmp/hiyui-c-api.json      # 只导出 C 接口
 默认图标头文件为 `test/cmake-build-debug/hiyui/binding/c/icon_gen/hiyui-c/public/icon_codepoints.h`。
 
 `ui` 包是手写的，C 接口变化后需要同步更新。
+
+## 组合图
+
+组合图配置使用 `ui.DefaultComboChartProps()`、`ui.DefaultComboSeries()` 和 `ui.DefaultComboAxis()`，再修改字段；布尔字段为普通 `bool`，`false` 明确关闭对应功能。
+
+创建曲线系列并写入三个分类值：
+
+```go
+props := ui.DefaultComboChartProps()
+props.PointCount = 3
+chart := ui.NewComboChart(parent, props)
+series := ui.DefaultComboSeries()
+series.Type = ui.ComboSeriesCurve
+index := chart.AddSeries(series)
+chart.SetData(index, []int32{10, ui.ChartPointNone, 30})
+```
+
+`SetData(index, nil)` 清空数据；`SetXLabels(nil)` 恢复序号标签。`SetYAxis`、`SetY2Axis` 可切换自动或手动范围；`SetViewport` 与 `ViewAll` 控制共享视口。`BindSeriesName`、`BindAxisLabel`、`BindAxisUnit` 与已有标题、分类标签绑定一起随语言更新。
+
+`OnSelect(func(ui.ComboChartSelection))` 返回 `*ui.Subscription`，失败返回 `nil`；`DataIndex` 为零起始分类索引或 `ui.ChartCategoryNone`，`Locked` 为锁定状态。调用 `Cancel()` 解绑并释放订阅，之后不再使用该句柄。完整行为见 [组合图](/widgets/advanced#combochart-组合图)。
 
 ## 相关页面
 

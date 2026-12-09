@@ -23,6 +23,9 @@ Button({.text = "Save", .width = HIYUI_AUTO, .bg = HIYUI_DEFAULT});
 | `HIYUI_RADIUS_CIRCLE` | `-4` | Corner radius | Half of short side |
 | `HIYUI_NO_SELECTION` | `-1` | Index | No item selected |
 | `HIYUI_VIDEO_TIME_UNKNOWN` | `-1` | Video time (ms) | Duration unknown |
+| `HIYUI_CHART_POINT_NONE` | `2147483647` | ComboChart data | Missing value, retaining its category |
+| `HIYUI_CHART_SERIES_NONE` | `-1` | ComboChart series | Adding a series failed |
+| `HIYUI_CHART_CATEGORY_NONE` | `-1` | ComboChart selection | No selected category |
 
 - `HIYUI_DEFAULT_INT` works with `fontSize()`, `radius()`, `padding()`, `margin()`, `opacity()`, `borderWidth()` and single-side padding/margin methods.
 - `Video::durationMs()` returns `HIYUI_VIDEO_TIME_UNKNOWN` when duration unknown or not loaded; don't use it to calculate playback progress. This constant is only provided when FFmpeg is enabled.

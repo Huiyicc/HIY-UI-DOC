@@ -100,6 +100,29 @@ py scripts/export.py e
 
 `src/`, `README.md`, `未生成命令.md`, `回调参考.md` in `binding/e/dll/ec` are script-generated; do not edit manually.
 
+## ComboChart
+
+`组合图_HIY` supports lines, curves, grouped bars and dual Y axes. `创建` uses defaults. For `创建配置`, call `初始化属性` before editing fields. Use `初始化系列` and `初始化坐标轴` for series and axes. Object-oriented methods accept Easy Language text and convert its encoding.
+
+Create a three-category chart:
+
+```text
+.局部变量 图表, 组合图_HIY
+.局部变量 属性, hiyui_combo_chart_props_t
+
+图表.初始化属性 (属性)
+属性.point_count = 3
+图表.创建配置 (父容器, 属性)
+图表.添加系列 ("销量", #HIYUI_DEFAULT, #HIYUI_COMBO_SERIES_BAR, 假, 假)
+图表.添加系列 ("趋势", #HIYUI_DEFAULT, #HIYUI_COMBO_SERIES_CURVE, 假, 假)
+```
+
+`添加系列配置` exposes all series styles. `置系列可见`, `置系列名` and `绑定系列名` control series. `置Y轴配置` and `置右轴配置` replace complete axis configuration. `置轴标题`, `置轴单位` and their binding methods set axis text. `置视口` uses a zero-based first category; `显示全部` restores the full viewport. Empty arrays passed to `置数据` clear a series; `#HIYUI_CHART_POINT_NONE` denotes missing values.
+
+`绑定选择(callback, userData, destroyCallback)` returns an event handle, or `0` on failure. Wrap it with `事件句柄_HIY.绑定句柄` and keep that object alive. `解绑` detaches; `销毁` releases the handle. Pass `0` when no user-data cleanup callback is needed. The selection callback receives three integers: zero-based category index, tri-state lock value and user data. Only `#HIYUI_BOOL_TRUE` means locked.
+
+For direct DLL binding, call `hiyui_combo_chart_props_init_p`, `hiyui_combo_series_init_p` or `hiyui_combo_axis_init_p` before the matching `_p` configuration command. Convert input text to UTF-8. See [ComboChart](/en/widgets/advanced#combochart).
+
 ## Related Pages
 
 - [C Binding](/en/languages/c)

@@ -861,6 +861,30 @@
         "link": "/en/api-reference/widget/colorpickerprops"
       },
       {
+        "text": "ComboAxisConfig",
+        "link": "/en/api-reference/widget/comboaxisconfig"
+      },
+      {
+        "text": "ComboChart",
+        "link": "/en/api-reference/widget/combochart"
+      },
+      {
+        "text": "ComboChartProps",
+        "link": "/en/api-reference/widget/combochartprops"
+      },
+      {
+        "text": "ComboChartSelection",
+        "link": "/en/api-reference/widget/combochartselection"
+      },
+      {
+        "text": "ComboInteractionConfig",
+        "link": "/en/api-reference/widget/combointeractionconfig"
+      },
+      {
+        "text": "ComboSeriesConfig",
+        "link": "/en/api-reference/widget/comboseriesconfig"
+      },
+      {
         "text": "ConfirmDialog",
         "link": "/en/api-reference/widget/confirmdialog"
       },

@@ -48,7 +48,7 @@ int main(void) { return hiyui_run(setup, NULL); }
 | 线程 | 除 ABI 查询和 `hiyui_post_ui()` 外，只在 UI 线程调用 |
 | 回调 | 声明为 `HIYUI_CALL`，Windows 上为 `__stdcall` |
 | 字符串 | 输入和返回均为 UTF-8；输入在调用时复制 |
-| Props | 传 `NULL` 使用默认值；结构体中的 `0` 表示该字段的默认值 |
+| Props | 传 `NULL` 使用默认值；除下表要求初始化的结构体外，`0` 表示字段默认值 |
 | 三态布尔 | `HIYUI_BOOL_DEFAULT` 为 `0`，`HIYUI_BOOL_FALSE` 为 `-1`，`HIYUI_BOOL_TRUE` 为 `1` |
 | 组件句柄 | 由父组件管理，父组件销毁时一起销毁；主动删除用 `hiyui_wdg_destroy()` |
 | 跨回调保存组件 | 用 `hiyui_ref_create()`，组件销毁后 `hiyui_ref_get()` 返回 `NULL` |
@@ -61,6 +61,7 @@ int main(void) { return hiyui_run(setup, NULL); }
 
 | 结构体 | 初始化 |
 | --- | --- |
+| `hiyui_combo_chart_props_t`、`hiyui_combo_series_t`、`hiyui_combo_axis_t` | `hiyui_combo_chart_props_init()`、`hiyui_combo_series_init()`、`hiyui_combo_axis_init()` |
 | `hiyui_box_layout_t` | `hiyui_box_layout_init()` |
 | `hiyui_layout_values_t`、`hiyui_layout_rule_t`、`hiyui_layout_rules_t` | `hiyui_layout_values_init()`、`hiyui_layout_rule_init()`、`hiyui_layout_rules_init()` |
 | `hiyui_list_detail_props_t` | `hiyui_list_detail_props_init()` |
@@ -337,6 +338,29 @@ cmake --build build --target demo_c_gallery
 ```
 
 源码在 `binding/c/demo/`，每个组件一页，放在 `pages/` 下。
+
+## 组合图
+
+`hiyui_combo_chart_props_t`、`hiyui_combo_series_t` 和 `hiyui_combo_axis_t` 分别使用 `hiyui_combo_chart_props_init()`、`hiyui_combo_series_init()` 和 `hiyui_combo_axis_init()` 初始化。配置中的数值原样应用，颜色 `0` 为黑色，透明度 `0` 为透明。
+
+创建柱形系列：
+
+```c
+hiyui_combo_chart_props_t props;
+hiyui_combo_chart_props_init(&props);
+props.point_count = 3;
+hiyui_widget_t *chart = hiyui_combo_chart_create(parent, &props);
+hiyui_combo_series_t series;
+hiyui_combo_series_init(&series);
+series.type = HIYUI_COMBO_SERIES_BAR;
+int index = hiyui_combo_chart_add_series(chart, &series);
+```
+
+`HIYUI_COMBO_SERIES_LINE`、`HIYUI_COMBO_SERIES_CURVE` 和 `HIYUI_COMBO_SERIES_BAR` 可叠加。右轴系列要求 `dual_y_axis = HIYUI_BOOL_TRUE`。`hiyui_combo_chart_set_data(chart, index, NULL, 0)` 清空数据，缺失值使用 `HIYUI_CHART_POINT_NONE`。
+
+`hiyui_combo_chart_on_select()` 的回调接收零起始分类索引、三态锁定值和用户数据。`locked == HIYUI_BOOL_TRUE` 表示锁定。传入初值为 `NULL` 的事件句柄地址以独立解绑；使用结束后调用 `hiyui_event_handle_destroy()`。重复注册追加订阅。
+
+标题、系列名、分类标签、轴标题和单位均支持对应的 `bind_*` 翻译绑定。完整配置与行为见 [组合图](/widgets/advanced#combochart-组合图)。
 
 ## 相关页面
 

@@ -23,6 +23,9 @@ Button({.text = "保存", .width = HIYUI_AUTO, .bg = HIYUI_DEFAULT});
 | `HIYUI_RADIUS_CIRCLE` | `-4` | 圆角 | 圆角半径为短边的一半 |
 | `HIYUI_NO_SELECTION` | `-1` | 索引 | 没有选中项 |
 | `HIYUI_VIDEO_TIME_UNKNOWN` | `-1` | 视频时间（毫秒） | 时长未知 |
+| `HIYUI_CHART_POINT_NONE` | `2147483647` | ComboChart 数据 | 缺失值，保留分类位置 |
+| `HIYUI_CHART_SERIES_NONE` | `-1` | ComboChart 系列 | 添加系列失败 |
+| `HIYUI_CHART_CATEGORY_NONE` | `-1` | ComboChart 选择 | 没有选中的分类 |
 
 - `HIYUI_DEFAULT_INT` 可用于 `fontSize()`、`radius()`、`padding()`、`margin()`、`opacity()`、`borderWidth()` 和单边内外边距方法。
 - `Video::durationMs()` 在视频未加载或时长未知时返回 `HIYUI_VIDEO_TIME_UNKNOWN`，此时不能用它计算播放进度。该常量只在启用 FFmpeg 时提供。

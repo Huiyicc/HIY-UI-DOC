@@ -16,7 +16,7 @@ title: 复合组件
 | 弹层 | `ContextMenu`、`PopupPanel` |
 | 数据 | `List`、`TemplateList<T>`、`Table`、`Tree`、`ChatList` |
 | 对话框 | `ConfirmDialog`、`MessageBox`、`Toast` |
-| 图表 | `LineChart`、`BarChart`、`PieChart`、`GaugeChart`、`WaveformChart` |
+| 图表 | `LineChart`、`BarChart`、`PieChart`、`GaugeChart`、`WaveformChart`、`ComboChart` |
 
 ## 下拉框
 
@@ -185,7 +185,133 @@ pagination.onChange([](int page) { loadPage(page); });
 
 ## 图表
 
-图表共用坐标轴、图例和交互配置。大量时序数据使用 `TiledPointBuffer`。
+LineChart、BarChart、PieChart、GaugeChart 和 WaveformChart 使用公共图表配置。ComboChart 使用独立的分类轴、系列和交互配置。
+
+## ComboChart 组合图
+
+折线、曲线和分组柱形共用分类轴与视口，可分别绑定左、右 Y 轴。
+
+### 头文件
+
+`#include <hiyui/widget/chart/combo_chart.h>`
+
+### 最小示例
+
+在已挂载的 `parent` 中叠加柱形与曲线。
+
+```cpp
+ComboChart chart({.pointCount = 3, .dualYAxis = true});
+chart.init(parent).fillWidth();
+int sales = chart.addSeries({.type = ComboSeriesType::Bar, .name = "销量"});
+int rate = chart.addSeries({.type = ComboSeriesType::Curve, .name = "增长率",
+                            .yAxis = ComboYAxis::Secondary});
+chart.data(sales, {120, 180, 150}).data(rate, {10, 20, 15});
+chart.xLabels({"一月", "二月", "三月"});
+chart.y2Range(0, 100).axisUnit(ComboYAxis::Secondary, "%");
+```
+
+### Props 参数表
+
+尺寸、间距使用主题逻辑像素。非法创建配置使组件保持未挂载。
+
+| 字段 | 类型 | 默认值 | 说明 |
+|---|---|---|---|
+| `title` | `const char*` | `nullptr` | 标题，调用时复制；空文本不占标题空间 |
+| `width` | `int` | `HIYUI_AUTO` | 自动宽度或正值 |
+| `height` | `int` | `300` | 正值 |
+| `padding` | `int` | `16` | 非负 |
+| `bg` | `uint32_t` | `HIYUI_DEFAULT` | 背景颜色 |
+| `legend` | `LegendPosition` | `Top` | 图例位置 |
+| `legendToggle` | `bool` | `true` | 点击图例切换系列可见性 |
+| `pointCount` | `int` | `12` | 固定分类容量，必须为正 |
+| `dualYAxis` | `bool` | `false` | 启用右 Y 轴 |
+| `yAxis` | `ComboAxisConfig` | `{}` | 左轴配置 |
+| `y2Axis` | `ComboAxisConfig` | `{}` | 右轴配置 |
+| `yTickCount` | `int` | `5` | 两轴共享主刻度数量，包含两端，至少为 2 |
+| `showHorizontalGrid` | `bool` | `true` | 水平网格 |
+| `showVerticalGrid` | `bool` | `false` | 垂直网格 |
+| `barGap` | `int` | `4` | 非负柱间距，空间不足时缩小 |
+| `barMaxWidth` | `int` | `32` | 正值，柱宽上限 |
+| `interaction` | `ComboInteractionConfig` | `{}` | 交互开关 |
+
+`ComboAxisConfig`：
+
+| 字段 | 类型 | 默认值 | 说明 |
+|---|---|---|---|
+| `min` | `int32_t` | `0` | 手动范围下限 |
+| `max` | `int32_t` | `100` | 手动范围上限，要求 `min < max` |
+| `autoRange` | `bool` | `true` | 根据该轴所有可见系列的完整数据计算，忽略 `min/max` |
+| `label` | `const char*` | `nullptr` | 轴标题，调用时复制 |
+| `unit` | `const char*` | `nullptr` | 单位，调用时复制 |
+
+`ComboInteractionConfig`：
+
+| 字段 | 类型 | 默认值 | 说明 |
+|---|---|---|---|
+| `crosshair` | `bool` | `true` | 分类指示线 |
+| `tooltip` | `bool` | `true` | 分类读数提示 |
+| `zoom` | `bool` | `true` | 桌面滚轮缩放 |
+| `pan` | `bool` | `true` | 拖动平移 |
+
+`ComboSeriesConfig`：
+
+| 字段 | 类型 | 默认值 | 说明 |
+|---|---|---|---|
+| `type` | `ComboSeriesType` | `Line` | 系列绘制类型 |
+| `name` | `const char*` | `nullptr` | 系列名，调用时复制 |
+| `color` | `uint32_t` | `HIYUI_DEFAULT` | 自动使用调色板；`0` 为黑色 |
+| `yAxis` | `ComboYAxis` | `Primary` | `Secondary` 要求启用 `dualYAxis` |
+| `visible` | `bool` | `true` | 是否参与绘制、范围统计和提示 |
+| `lineWidth` | `int` | `2` | 正值，逻辑像素 |
+| `showPoints` | `bool` | `true` | 显示数据点 |
+| `pointRadius` | `int` | `2` | 非负，逻辑像素 |
+| `areaFill` | `bool` | `false` | 填充线下面积 |
+| `areaOpacity` | `uint8_t` | `60` | 面积不透明度，0–255 |
+
+线、点和面积样式仅影响 `Line/Curve`。`ComboSeriesType`：
+
+| 值 | 说明 |
+|---|---|
+| `Line` | 直线连接数据点 |
+| `Bar` | 同分类内分组柱形 |
+| `Curve` | 曲线连接数据点 |
+
+`ComboYAxis`：
+
+| 值 | 说明 |
+|---|---|
+| `Primary` | 左轴 |
+| `Secondary` | 右轴 |
+
+### 运行时方法表
+
+链式方法支持左值与右值调用。除标题、标签、轴文字及轴配置可在挂载前设置外，数据、系列与视口操作要求已挂载。
+
+| 方法 | 返回 | 说明 |
+|---|---|---|
+| `init(parent)` | `ComboChart& / &&` | 挂载到父组件 |
+| `addSeries(config)` | `int` | 稳定系列索引；失败为 `HIYUI_CHART_SERIES_NONE` |
+| `data(index, values)`、`data(index, values, count)` | `ComboChart& / &&` | 复制并替换数据；空输入清空，超容量不应用 |
+| `pushValue(index, value)` | `ComboChart& / &&` | 满容量时丢弃最旧值；不移动其他系列、标签或视口 |
+| `clearSeries(index)` | `ComboChart& / &&` | 清空数据，保留系列身份和样式 |
+| `seriesVisible(index, visible)` | `ComboChart& / &&` | 同步绘制、图例、范围和提示 |
+| `seriesName(index, text)` | `ComboChart& / &&` | 名称或 `LocalizedText` 翻译绑定 |
+| `title(text)` | `ComboChart& / &&` | 标题或翻译绑定 |
+| `xLabels(labels)` | `ComboChart& / &&` | 字符串或翻译描述；不足部分用 1 起始序号，空数组恢复序号，超容量不应用 |
+| `yAxis(config)`、`y2Axis(config)` | `ComboChart& / &&` | 替换轴的完整配置和文字绑定；右轴要求 `dualYAxis` |
+| `axisLabel(axis, text)`、`axisUnit(axis, text)` | `ComboChart& / &&` | 轴标题、单位或翻译绑定 |
+| `yRange(min, max)`、`y2Range(min, max)` | `ComboChart& / &&` | 设置手动范围，保留文字绑定；要求 `min < max` |
+| `viewport(first, count)` | `ComboChart& / &&` | 零起始分类索引，数量为正，范围限制在容量内 |
+| `viewAll()` | `ComboChart& / &&` | 恢复完整视口 |
+| `onSelect(callback, handle)` | `ComboChart& / &&` | 追加用户选择回调，可用 `EventHandle` 单独解绑 |
+
+### 选择与缺失值
+
+`ComboChartSelection` 含 `dataIndex` 和 `locked`。索引从 0 开始，无选择为 `HIYUI_CHART_CATEGORY_NONE`；回调参数仅在调用期间有效。点击锁定或解锁，左右键移动选择，Esc 解锁，双击恢复视口。
+
+数据中的 `HIYUI_CHART_POINT_NONE` 占据分类位置，不绘制、不参与范围统计和提示。手动 Y 轴范围精确使用传入边界；自动范围不随视口缩放改变。常量定义见 [常量与哨兵值](/core/constants)。
+
+组件随父组件销毁，包装器析构不删除已挂载组件。无效系列索引和失效组件上的操作不改变状态。
 
 ## 相关页面
 

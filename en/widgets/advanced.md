@@ -16,7 +16,7 @@ Widgets with overlay layers, internal structure, or large data. Full fields for 
 | Overlay | `ContextMenu`, `PopupPanel` |
 | Data | `List`, `TemplateList<T>`, `Table`, `Tree`, `ChatList` |
 | Dialog | `ConfirmDialog`, `MessageBox`, `Toast` |
-| Chart | `LineChart`, `BarChart`, `PieChart`, `GaugeChart`, `WaveformChart` |
+| Chart | `LineChart`, `BarChart`, `PieChart`, `GaugeChart`, `WaveformChart`, `ComboChart` |
 
 ## Dropdown
 
@@ -185,7 +185,133 @@ pagination.onChange([](int page) { loadPage(page); });
 
 ## Charts
 
-Charts share axis, legend, and interaction config. For large time-series data use `TiledPointBuffer`.
+LineChart, BarChart, PieChart, GaugeChart and WaveformChart use shared chart configuration. ComboChart has separate category, series and interaction configuration.
+
+## ComboChart
+
+Lines, curves and grouped bars share a category axis and viewport, with optional secondary Y axis.
+
+### Header
+
+`#include <hiyui/widget/chart/combo_chart.h>`
+
+### Minimal Example
+
+Overlay bars and a curve inside a mounted `parent`.
+
+```cpp
+ComboChart chart({.pointCount = 3, .dualYAxis = true});
+chart.init(parent).fillWidth();
+int sales = chart.addSeries({.type = ComboSeriesType::Bar, .name = "Sales"});
+int rate = chart.addSeries({.type = ComboSeriesType::Curve, .name = "Growth",
+                            .yAxis = ComboYAxis::Secondary});
+chart.data(sales, {120, 180, 150}).data(rate, {10, 20, 15});
+chart.xLabels({"Jan", "Feb", "Mar"});
+chart.y2Range(0, 100).axisUnit(ComboYAxis::Secondary, "%");
+```
+
+### Props
+
+Dimensions and spacing use theme logical pixels. Invalid creation configuration leaves the widget unmounted.
+
+| Field | Type | Default | Description |
+|---|---|---|---|
+| `title` | `const char*` | `nullptr` | Copied title; empty text takes no title space |
+| `width` | `int` | `HIYUI_AUTO` | Automatic width or a positive value |
+| `height` | `int` | `300` | Positive height |
+| `padding` | `int` | `16` | Nonnegative padding |
+| `bg` | `uint32_t` | `HIYUI_DEFAULT` | Background color |
+| `legend` | `LegendPosition` | `Top` | Legend placement |
+| `legendToggle` | `bool` | `true` | Click legend to toggle series visibility |
+| `pointCount` | `int` | `12` | Positive, fixed category capacity |
+| `dualYAxis` | `bool` | `false` | Enable the right Y axis |
+| `yAxis` | `ComboAxisConfig` | `{}` | Left axis configuration |
+| `y2Axis` | `ComboAxisConfig` | `{}` | Right axis configuration |
+| `yTickCount` | `int` | `5` | Shared major tick count, including endpoints; at least 2 |
+| `showHorizontalGrid` | `bool` | `true` | Horizontal grid |
+| `showVerticalGrid` | `bool` | `false` | Vertical grid |
+| `barGap` | `int` | `4` | Nonnegative gap, reduced when space is limited |
+| `barMaxWidth` | `int` | `32` | Positive maximum bar width |
+| `interaction` | `ComboInteractionConfig` | `{}` | Interaction switches |
+
+`ComboAxisConfig`:
+
+| Field | Type | Default | Description |
+|---|---|---|---|
+| `min` | `int32_t` | `0` | Manual range lower bound |
+| `max` | `int32_t` | `100` | Manual range upper bound; requires `min < max` |
+| `autoRange` | `bool` | `true` | Use full data of visible series on this axis; ignore `min/max` |
+| `label` | `const char*` | `nullptr` | Axis title, copied at call time |
+| `unit` | `const char*` | `nullptr` | Unit, copied at call time |
+
+`ComboInteractionConfig`:
+
+| Field | Type | Default | Description |
+|---|---|---|---|
+| `crosshair` | `bool` | `true` | Category indicator |
+| `tooltip` | `bool` | `true` | Category readings |
+| `zoom` | `bool` | `true` | Desktop wheel zoom |
+| `pan` | `bool` | `true` | Drag to pan |
+
+`ComboSeriesConfig`:
+
+| Field | Type | Default | Description |
+|---|---|---|---|
+| `type` | `ComboSeriesType` | `Line` | Drawing type |
+| `name` | `const char*` | `nullptr` | Copied series name |
+| `color` | `uint32_t` | `HIYUI_DEFAULT` | Palette color; `0` means black |
+| `yAxis` | `ComboYAxis` | `Primary` | `Secondary` requires `dualYAxis` |
+| `visible` | `bool` | `true` | Include in drawing, range and tooltip |
+| `lineWidth` | `int` | `2` | Positive logical pixels |
+| `showPoints` | `bool` | `true` | Show data points |
+| `pointRadius` | `int` | `2` | Nonnegative logical pixels |
+| `areaFill` | `bool` | `false` | Fill beneath the line |
+| `areaOpacity` | `uint8_t` | `60` | Fill opacity, 0–255 |
+
+Line, point and area styles only affect `Line/Curve`. `ComboSeriesType`:
+
+| Value | Description |
+|---|---|
+| `Line` | Straight segments between points |
+| `Bar` | Grouped bars within each category |
+| `Curve` | Curve between points |
+
+`ComboYAxis`:
+
+| Value | Description |
+|---|---|
+| `Primary` | Left axis |
+| `Secondary` | Right axis |
+
+### Runtime Methods
+
+Chainable methods support lvalues and rvalues. Title, category labels, axis text and axis configuration may be set before mounting. Data, series and viewport operations require a mounted widget.
+
+| Method | Returns | Description |
+|---|---|---|
+| `init(parent)` | `ComboChart& / &&` | Mount under a parent widget |
+| `addSeries(config)` | `int` | Stable series index; `HIYUI_CHART_SERIES_NONE` on failure |
+| `data(index, values)`, `data(index, values, count)` | `ComboChart& / &&` | Copy and replace data; empty input clears; oversized input is ignored |
+| `pushValue(index, value)` | `ComboChart& / &&` | Drop oldest value when full; other series, labels and viewport do not move |
+| `clearSeries(index)` | `ComboChart& / &&` | Clear data, retain series identity and style |
+| `seriesVisible(index, visible)` | `ComboChart& / &&` | Update drawing, legend, range and tooltip |
+| `seriesName(index, text)` | `ComboChart& / &&` | Name or `LocalizedText` binding |
+| `title(text)` | `ComboChart& / &&` | Title or translation binding |
+| `xLabels(labels)` | `ComboChart& / &&` | Strings or translations; remaining categories use 1-based numbers; empty resets; oversized input is ignored |
+| `yAxis(config)`, `y2Axis(config)` | `ComboChart& / &&` | Replace complete axis configuration and text bindings; right axis requires `dualYAxis` |
+| `axisLabel(axis, text)`, `axisUnit(axis, text)` | `ComboChart& / &&` | Axis title, unit or translation binding |
+| `yRange(min, max)`, `y2Range(min, max)` | `ComboChart& / &&` | Set manual range while retaining text bindings; requires `min < max` |
+| `viewport(first, count)` | `ComboChart& / &&` | Zero-based first category and positive count, bounded by capacity |
+| `viewAll()` | `ComboChart& / &&` | Restore the full viewport |
+| `onSelect(callback, handle)` | `ComboChart& / &&` | Add a user-selection callback; detach independently with `EventHandle` |
+
+### Selection and Missing Values
+
+`ComboChartSelection` contains `dataIndex` and `locked`. Indices start at 0; `HIYUI_CHART_CATEGORY_NONE` means no selection. The callback argument is valid only during the call. Click to lock or unlock, use left/right keys to select, Esc to unlock and double-click to restore the viewport.
+
+`HIYUI_CHART_POINT_NONE` occupies a category without drawing or contributing to range calculations or tooltip readings. Manual ranges use the exact supplied bounds. Automatic ranges do not change with viewport zoom. See [Constants](/en/core/constants).
+
+The parent owns the mounted widget. Destroying its C++ wrapper does not remove it. Invalid series indices and expired widgets do not change state.
 
 ## Related Pages
 
